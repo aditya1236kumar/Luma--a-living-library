@@ -1,0 +1,11 @@
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties]
+luma:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

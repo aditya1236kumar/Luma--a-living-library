@@ -42,39 +42,28 @@ public class Main {
         String term = query.getOrDefault("q", "classic literature");
         int page = parseInt(query.getOrDefault("page", "1"), 1);
         int limit = Math.min(parseInt(query.getOrDefault("limit", "12"), 12), 24);
-        List<Book> books = retrieve(term, page, limit);
+        SearchResult result = retrieve(term, Math.max(1,page), Math.max(1,limit));
+        if (result == null) { unavailable(exchange); return; }
+        List<Book> books = result.books();
         StringBuilder json = new StringBuilder("{\"query\":");
         json.append(jsonString(term)).append(",\"page\":").append(page).append(",\"books\":[");
         for (int i = 0; i < books.size(); i++) {
             if (i > 0) json.append(',');
             json.append(books.get(i).json());
         }
-        json.append("],\"total\":").append(Math.max(books.size(), 1000)).append('}');
+        json.append("],\"total\":").append(result.total())
+                .append(",\"totalExact\":").append(result.exact()).append('}');
         send(exchange, 200, "application/json; charset=utf-8", json.toString());
     }
 
     private static void ask(HttpExchange exchange) throws IOException {
         Map<String, String> query = queryParams(exchange.getRequestURI().getRawQuery());
         String question = query.getOrDefault("q", "What should I read?");
-        List<Book> context = retrieve(question, 1, 5);
-        StringBuilder answer = new StringBuilder();
-        if (context.isEmpty()) {
-            answer.append("I couldn't find a close match yet. Try a title, author, genre, or theme.");
-        } else {
-            answer.append("Based on the library's retrieved catalog, I'd start with ");
-            answer.append(context.get(0).title).append(" by ").append(context.get(0).author);
-            answer.append(". It is a strong match for your question");
-            if (context.size() > 1) {
-                answer.append(", with ");
-                for (int i = 1; i < Math.min(context.size(), 3); i++) {
-                    if (i > 1) answer.append(" and ");
-                    answer.append(context.get(i).title);
-                }
-                answer.append(" as nearby reads");
-            }
-            answer.append('.');
-        }
-        StringBuilder json = new StringBuilder("{\"answer\":").append(jsonString(answer.toString())).append(",\"sources\":[");
+        SearchResult result = retrieve(question, 1, 5);
+        if (result == null) { unavailable(exchange); return; }
+        List<Book> context = result.books();
+        String answer = context.isEmpty() ? "No matching books." : "Catalog suggestions from Open Library.";
+        StringBuilder json = new StringBuilder("{\"answer\":").append(jsonString(answer)).append(",\"sources\":[");
         for (int i = 0; i < context.size(); i++) {
             if (i > 0) json.append(',');
             json.append(context.get(i).json());
@@ -83,7 +72,13 @@ public class Main {
         send(exchange, 200, "application/json; charset=utf-8", json.toString());
     }
 
-    private static List<Book> retrieve(String term, int page, int limit) {
+    private static void unavailable(HttpExchange exchange) throws IOException {
+        send(exchange, 502, "application/json; charset=utf-8", "{\"error\":\"Catalog unavailable\"}");
+    }
+
+    private record SearchResult(List<Book> books, Long total, boolean exact) {}
+
+    private static SearchResult retrieve(String term, int page, int limit) {
         try {
             String url = "https://openlibrary.org/search.json?q=" +
                     URLEncoder.encode(term, StandardCharsets.UTF_8) +
@@ -91,26 +86,32 @@ public class Main {
                     "&fields=title,author_name,first_publish_year,cover_i,key,subject";
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .header("User-Agent", "LumaLibrary/1.0 (local educational demo)")
-                    .GET().build();
-            String body = HTTP.send(request, HttpResponse.BodyHandlers.ofString()).body();
-            List<Book> books = parseDocs(body);
-            if (!books.isEmpty()) return books;
-        } catch (Exception ignored) {
-            // The local catalog below keeps the experience useful offline.
+                    .timeout(java.time.Duration.ofSeconds(8)).GET().build();
+            var response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) return null;
+            String body = response.body();
+            var docs = java.util.regex.Pattern.compile("\"docs\"\\s*:\\s*\\[").matcher(body);
+            if (!docs.find()) return null;
+            var entries = parseDocs(body.substring(docs.end()));
+            if (entries.isEmpty() && !body.substring(docs.end()).stripLeading().startsWith("]")) return null;
+            var count = java.util.regex.Pattern.compile("\"(?:numFound|num_found)\"\\s*:\\s*(\\d+)").matcher(body);
+            boolean exact = java.util.regex.Pattern.compile("\"numFoundExact\"\\s*:\\s*true").matcher(body).find();
+            return new SearchResult(entries.stream().limit(limit).toList(), count.find() ? Long.valueOf(count.group(1)) : null, exact);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (IOException | RuntimeException failed) {
+            return null;
         }
-        return fallback(term);
     }
 
     private static List<Book> parseDocs(String body) {
         List<Book> books = new ArrayList<>();
-        int docsStart = body.indexOf("\"docs\":[");
-        if (docsStart < 0) return books;
-        int start = docsStart + 8;
         int depth = 0;
         int objectStart = -1;
         boolean string = false;
         boolean escaped = false;
-        for (int i = start; i < body.length(); i++) {
+        for (int i = 0; i < body.length(); i++) {
             char c = body.charAt(i);
             if (string) {
                 if (escaped) escaped = false;
@@ -124,7 +125,7 @@ public class Main {
             } else if (c == '}' && --depth == 0 && objectStart >= 0) {
                 String object = body.substring(objectStart, i + 1);
                 String title = value(object, "title");
-                if (!title.isBlank()) books.add(new Book(title, value(object, "author_name"), value(object, "first_publish_year"),
+                if (!title.isBlank() && value(object, "key").matches("/works/OL[0-9]+W")) books.add(new Book(title, value(object, "author_name"), value(object, "first_publish_year"),
                         value(object, "cover_i"), value(object, "key")));
                 objectStart = -1;
                 if (books.size() == 24) break;
@@ -134,14 +135,15 @@ public class Main {
     }
 
     private static String value(String object, String key) {
-        String marker = "\"" + key + "\":";
+        String marker = "\"" + key + "\"";
         int at = object.indexOf(marker);
         if (at < 0) return "";
-        int start = at + marker.length();
+        int start = object.indexOf(':', at + marker.length()) + 1;
         while (start < object.length() && Character.isWhitespace(object.charAt(start))) start++;
         if (start >= object.length()) return "";
         if (object.charAt(start) == '[') {
             int quote = object.indexOf('"', start);
+            if (quote < 0 || object.indexOf(']', start) < quote) return "";
             int end = quote < 0 ? -1 : object.indexOf('"', quote + 1);
             return quote >= 0 && end > quote ? unescape(object.substring(quote + 1, end)) : "";
         }
@@ -156,22 +158,6 @@ public class Main {
         int end = start;
         while (end < object.length() && ",}".indexOf(object.charAt(end)) < 0) end++;
         return object.substring(start, end).trim();
-    }
-
-    private static List<Book> fallback(String term) {
-        String[][] data = {
-                {"The Left Hand of Darkness", "Ursula K. Le Guin", "1969", "", "/works/OL59864W"},
-                {"Pride and Prejudice", "Jane Austen", "1813", "", "/works/OL66534W"},
-                {"The Dispossessed", "Ursula K. Le Guin", "1974", "", "/works/OL59882W"},
-                {"One Hundred Years of Solitude", "Gabriel García Márquez", "1967", "", "/works/OL266894W"},
-                {"The Master and Margarita", "Mikhail Bulgakov", "1967", "", "/works/OL362842W"},
-                {"Kindred", "Octavia E. Butler", "1979", "", "/works/OL73402W"},
-                {"The Odyssey", "Homer", "800", "", "/works/OL45804W"},
-                {"Invisible Cities", "Italo Calvino", "1972", "", "/works/OL2117793W"}
-        };
-        List<Book> books = new ArrayList<>();
-        for (String[] row : data) books.add(new Book(row[0], row[1], row[2], row[3], row[4]));
-        return books;
     }
 
     private static Map<String, String> queryParams(String raw) {
@@ -243,15 +229,17 @@ public class Main {
             <body>
               <header class="shell nav"><div class="brand">luma<span>✦</span></div><nav class="navlinks"><a href="#library">Explore</a><a href="#ask">Ask Luma</a><a href="https://openlibrary.org" target="_blank">Open Library ↗</a></nav></header>
               <main class="shell">
-                <section class="hero"><div><div class="eyebrow">A library without walls</div><h1>Find your<br><em>next world.</em></h1><p>Luma brings the world’s public book catalog into one calm, searchable space — then helps you make sense of what you find.</p><form class="searchbox" id="searchForm"><input id="query" value="magic realism" placeholder="Search by title, author, subject..."><button>Search library</button></form><div class="stats"><div class="stat"><b>34M+</b><small>cataloged works</small></div><div class="stat"><b>240+</b><small>countries represented</small></div><div class="stat"><b>∞</b><small>rabbit holes</small></div></div></div><div class="orb"></div></section>
-                <section class="workspace" id="library"><div class="sectionhead"><div><h2>Open shelves</h2><p id="caption">A thoughtful starting point for your reading journey.</p></div><span class="status" id="status">Retrieving catalog...</span></div><div class="toolbar"><button class="pill active" data-q="magic realism">Magic realism</button><button class="pill" data-q="science fiction">Science fiction</button><button class="pill" data-q="women writers">Women writers</button><button class="pill" data-q="philosophy">Philosophy</button><button class="pill" data-q="short stories">Short stories</button></div><div class="grid" id="books"></div><div class="ask" id="ask"><div><h3>Ask the collection.</h3><p>Describe a mood, theme, or question. Luma will retrieve nearby books.</p></div><form id="askForm"><input id="question" placeholder="What should I read about starting over?"><button>Ask Luma</button></form><div class="answer" id="answer"></div></div></section>
+                <section class="hero"><div><div class="eyebrow">A library without walls</div><h1>Find your<br><em>next world.</em></h1><p>Luma brings the world’s public book catalog into one calm, searchable space — then helps you make sense of what you find.</p><form class="searchbox" id="searchForm"><input id="query" value="magic realism" placeholder="Search by title, author, subject..."><button>Search library</button></form><p>Book metadata from Open Library.</p></div><div class="orb"></div></section>
+                <section class="workspace" id="library"><div class="sectionhead"><div><h2>Open shelves</h2><p id="caption">A thoughtful starting point for your reading journey.</p></div><span class="status" id="status">Retrieving catalog...</span></div><div class="toolbar"><button class="pill active" data-q="magic realism">Magic realism</button><button class="pill" data-q="science fiction">Science fiction</button><button class="pill" data-q="women writers">Women writers</button><button class="pill" data-q="philosophy">Philosophy</button><button class="pill" data-q="short stories">Short stories</button></div><div class="grid" id="books"></div><div class="ask" id="ask"><div><h3>Catalog suggestions</h3><p>Describe a mood, theme, or question. Luma will retrieve nearby books.</p></div><form id="askForm"><input id="question" placeholder="What should I read about starting over?"><button>Find books</button></form><div class="answer" id="answer"></div></div></section>
               </main>
               <script>
+                const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                 const books=document.querySelector('#books'), status=document.querySelector('#status'), caption=document.querySelector('#caption');
-                async function load(q){status.textContent='Retrieving catalog...';books.innerHTML='<div class="book"><div class="cover"></div><h3>Opening the shelves…</h3><p>Finding thoughtful matches.</p></div>'.repeat(4);try{const r=await fetch('/api/search?q='+encodeURIComponent(q));const d=await r.json();books.innerHTML=d.books.map(b=>`<article class="book"><div class="cover">${b.title}</div><h3>${b.title}</h3><p>${b.author}</p><div class="meta"><span>${b.year||'Unknown date'}</span><a href="${b.key}" target="_blank">View work ↗</a></div></article>`).join('');status.textContent=d.books.length+' works shown · live catalog';caption.textContent='Retrieved for “'+d.query+'” from the world’s public book data.'}catch(e){status.textContent='Catalog temporarily unavailable';books.innerHTML=''}}
+                let active;
+                async function load(q){active?.abort();const controller=active=new AbortController();status.textContent='Retrieving catalog...';books.innerHTML='<div class="book"><div class="cover"></div><h3>Opening the shelves…</h3><p>Finding thoughtful matches.</p></div>'.repeat(4);try{const r=await fetch('/api/search?q='+encodeURIComponent(q),{signal:controller.signal});if(!r.ok)throw Error();const d=await r.json();if(controller!==active)return;books.innerHTML=d.books.map(b=>`<article class="book"><div class="cover">${esc(b.title)}</div><h3>${esc(b.title)}</h3><p>${esc(b.author)}</p><div class="meta"><span>${esc(b.year||'Unknown date')}</span><a href="${esc(b.key)}" target="_blank" rel="noopener">View work ↗</a></div></article>`).join('');status.textContent=d.books.length?d.books.length+' works shown · Open Library':'No matching books';caption.textContent='Retrieved for “'+d.query+'” from the world’s public book data.'}catch(e){if(controller!==active)return;status.textContent='Catalog temporarily unavailable';books.innerHTML=''}}
                 document.querySelector('#searchForm').addEventListener('submit',e=>{e.preventDefault();load(document.querySelector('#query').value||'classic literature')});
                 document.querySelectorAll('.pill').forEach(p=>p.addEventListener('click',()=>{document.querySelectorAll('.pill').forEach(x=>x.classList.remove('active'));p.classList.add('active');document.querySelector('#query').value=p.dataset.q;load(p.dataset.q)}));
-                document.querySelector('#askForm').addEventListener('submit',async e=>{e.preventDefault();const q=document.querySelector('#question').value;if(!q)return;const a=document.querySelector('#answer');a.textContent='Thinking with the collection…';a.classList.add('show');const r=await fetch('/api/ask?q='+encodeURIComponent(q));const d=await r.json();a.textContent=d.answer+'  Sources: '+d.sources.map(x=>x.title).join(', ')+'.'});
+                document.querySelector('#askForm').addEventListener('submit',async e=>{e.preventDefault();const q=document.querySelector('#question').value;if(!q)return;const a=document.querySelector('#answer');a.textContent='Searching the catalog…';a.classList.add('show');try{const r=await fetch('/api/ask?q='+encodeURIComponent(q));if(!r.ok)throw Error();const d=await r.json();a.textContent=d.answer+(d.sources.length?'  Sources: '+d.sources.map(x=>x.title).join(', ')+'.':'')}catch(err){a.textContent='Luma could not reach the collection just now. Please try again.'}});
                 load('magic realism');
               </script>
             </body></html>

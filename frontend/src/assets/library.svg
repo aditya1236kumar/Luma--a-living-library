@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 410" fill="none">
+  <defs>
+    <clipPath id="sky"><path d="M64 348V190a176 176 0 0 1 352 0v158Z"/></clipPath>
+    <path id="star" d="M0-23Q2-2 19 0 2 2 0 23-2 2-19 0-2-2 0-23" fill="#f7f4ed"/>
+  </defs>
+  <g clip-path="url(#sky)">
+    <path fill="#234b40" d="M60 0h360v350H60z"/>
+    <circle cx="240" cy="195" r="152" stroke="#729583"/>
+    <circle cx="240" cy="195" r="110" stroke="#729583"/>
+    <circle cx="240" cy="176" r="68" fill="#ef8b54"/>
+    <path d="M60 140Q163 128 281 245L60 330" fill="#7a9f73"/>
+    <path d="M420 121Q240 179 101 337H420" fill="#bfd58b"/>
+    <path d="M60 201Q245 210 420 345H60" fill="#436d58"/>
+    <path d="M420 214Q267 228 182 347H420" fill="#72956a"/>
+    <use href="#star" x="155" y="96"/><use href="#star" x="342" y="143"/>
+    <circle cx="301" cy="76" r="3" fill="#f7f4ed"/><circle cx="115" cy="126" r="2" fill="#f7f4ed"/>
+  </g>
+  <ellipse cx="240" cy="363" rx="216" ry="19" fill="#dce2cc"/>
+  <g stroke="#182f27" stroke-linejoin="round" stroke-width="4">
+    <path d="M12 333 72 230 240 273 408 230 468 333 240 376Z" fill="#ef8b54"/>
+    <path d="M26 322 78 220Q170 209 240 271 310 209 402 220L454 322Q320 306 240 365 151 308 26 322Z" fill="#eddfbe"/>
+    <path d="M36 304 88 200Q175 193 240 269 305 193 392 200L444 304Q320 289 240 359 151 288 36 304Z" fill="#fffdf8"/>
+    <path d="M240 269v90"/>
+    <path d="M289 325 306 316 344 371 321 367 312 387Z" fill="#ef8b54"/>
+  </g>
+  <g stroke="#abaf95" stroke-width="2" stroke-linecap="round">
+    <path d="M106 226Q171 226 218 274M98 243Q159 241 206 281M90 261Q138 253 173 274M374 226Q309 226 262 274M382 243Q321 241 274 281M390 261Q342 253 307 274"/>
+  </g>
+</svg>

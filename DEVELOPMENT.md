@@ -1,0 +1,386 @@
+# Luma development progress
+
+## Current status
+
+**Phase 7 — Private document ingestion, 20 December 2026.**
+Search is public. Guests save locally and verified readers save to PostgreSQL.
+Private TXT and PDF ingestion prepares text for later embedding. AI and a hosting cutover remain deferred.
+[Engineering standards](AGENTS.md) govern each explicitly requested phase.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Repository audit, architecture and migration plan | Complete |
+| 1 | Reproducible foundation | Implemented, local checks passed |
+| 2 | Digital library interface | Implemented, frontend checks passed |
+| 3 | Database and persistence | Implemented, native PostgreSQL tests passed, Docker run pending |
+| 4 | Authentication and authorization | Implemented, live provider checks pending |
+| 5 | Open Library discovery | Implemented and checked locally |
+| 6 | Personal library management | Implemented and checked locally |
+| 7 | Document management and ingestion | Implemented and checked locally |
+| Deferred | Cited research, production readiness and hosting cutover | Proposed |
+
+## Phase 7 record
+
+- Added [Flyway V9](backend/src/main/resources/db/migration/V9__document_ingestion.sql), [document APIs, storage providers and a PostgreSQL-backed worker](backend/src/main/java/com/luma/documents). Extended database and account tests. Updated the Maven dependency lock, configuration profiles and sample environment.
+- Replaced the disabled page with [the signed-in workspace](frontend/src/pages/DocumentsPage.tsx), [reusable controls](frontend/src/features/documents) and [responsive styles](frontend/src/styles/documents.css). Upload progress measures the network transfer. Extraction status comes from persisted jobs.
+- Documented [ingestion, HTTP APIs, deployment settings and limits](docs/ingestion.md). The row lease permits recovery after a crash. Publication checks the lease to prevent a late worker from recreating deleted text. The deletion trigger also runs on account deletion. Database cleanup commits with a retryable file-deletion record.
+- Follow the [setup guide](docs/setup.md) and open [Documents](http://localhost:5173/documents). Use only files you have permission to process.
+
+### Phase 7 checks
+
+- Java 25 Maven clean verification passed all 36 backend tests on isolated PostgreSQL 17 with pgvector. The generated dependency tree matched the lockfile. The model fixture is scoped to the test run and the rollback test verifies that cancelling deletion preserves the file.
+- Frontend production build, lint, formatting and 20 tests passed.
+- The seven focused backend tests passed, covering generated PDFs, text, storage errors, recovery, ownership, page-aware overlap, deletion races, vector cascades and S3 calls to a loopback fixture.
+- Headless Chrome exercised the packaged server at mobile and desktop widths. Verified drag-and-drop TXT, plain text rendering, rename, move, filtering, duplicate rejection, direct deletion, damaged PDF feedback and valid PDF preview. Removed both temporary accounts and confirmed zero remaining upload files. The development database migrated to V9 and the proxied health check returned UP.
+
+### Phase 7 limitations
+
+- OCR, embedding generation and semantic retrieval are outside this phase. A PDF with no extractable text reports OCR required. Mixed PDFs expose selectable text only.
+- A live production bucket, retention policies and provider permissions remain unverified. Configure storage and parser isolation before a public deployment. The local worker limits heap and runtime but shares the host service account.
+- The local test environment uses an isolated native PostgreSQL cluster with pgvector. Docker and hosted Actions have not been exercised for this phase.
+
+## Java 25 runtime upgrade
+
+### Completed work
+
+- Updated `backend/pom.xml` to compile for Java 25.
+- Updated `.github/workflows/ci.yml` to run the hosted CI backend with Temurin 25.
+- Updated active Java prerequisites and runtime labels in `README.md`, `DATABASE.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `ROADMAP.md`.
+- No Spring Boot, Maven, container, or application dependency upgrade was required for the runtime-only target.
+- Java 25.0.5.1 and Maven Wrapper 3.9.11 were verified locally.
+
+### Validation
+
+- JDK 25.0.5.1 and Maven Wrapper Maven 3.9.11 start successfully.
+- `backend/mvnw.cmd -q -Dmaven.test.skip=true clean compile` passed with Java 25 for production sources.
+- The first `clean test-compile` exposed a repository method mismatch. Phase 7 fixed the test fixture to use `UserRepository.save` and reran compilation.
+- Maven direct-dependency extraction completed successfully.
+- CVE validation found no known CVEs requiring fixes in the direct dependency set.
+- Java 25 legacy `src/Main.java` compilation passed.
+- The runtime upgrade validation ended at the initial compilation failure. See the Phase 7 record for the subsequent backend checks.
+
+### Remaining work
+
+- No Java 21 baseline comparison was run as part of this phase.
+- Docker/Testcontainers availability and hosted GitHub Actions execution remain environment-dependent.
+- Existing unrelated dirty/staged changes were preserved; the automatic branch/stash operation failed and no unrelated files were reverted.
+
+### Local Java 25 execution
+
+From the repository root in PowerShell:
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot'
+$env:PATH="$env:JAVA_HOME\bin;$env:PATH"
+docker compose up -d --wait db mailpit
+Set-Location backend
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run
+```
+
+On macOS or Linux, set `JAVA_HOME` to the installed JDK 25 directory, start Compose from the repository root, then use `cd backend && ./mvnw clean verify && ./mvnw spring-boot:run`.
+
+## Phase 6 record
+
+- Added [V8](backend/src/main/resources/db/migration/V8__personal_library.sql) and updated the [database diagram](DATABASE.md). Existing progress remains valid. Favorites, page counts, dates, tags and layout preference persist in PostgreSQL. Work bookmarks also support books without an ISBN.
+- Extended the [library feature](backend/src/main/java/com/luma/library) with request DTOs, versioned writes, custom shelves, filtered queries and paginated journal APIs. Owner checks run inside transactions. The database rejects duplicate inserts even if concurrent requests both pass application validation.
+- Updated [reader components](frontend/src/features/reader), catalog cards and reading pages. Added [library styles](frontend/src/styles/library.css), account-scoped optimistic updates and rollback tests. Search and counts use the data already loaded for catalog bookmarks. Large collections will benefit from server-side counts and targeted lookups.
+- [Usage and API](docs/library.md) · [Local setup](docs/setup.md) · [Roadmap](ROADMAP.md)
+
+### Phase 6 checks
+
+- Maven Wrapper clean verification passed 29 tests on Java 21 using isolated local PostgreSQL 17 with pgvector, including migration validation, invalid progress, duplicate and stale writes, transaction rollback and cross-account access. Docker and Testcontainers were unavailable on this host. The test database was stopped after verification. The dependency tree matches the lockfile.
+- React production build, TypeScript, ESLint, Prettier and 18 Vitest tests passed. Chrome used a temporary verified account at mobile and desktop widths. It created and renamed a shelf, saved a favorite with tags and a review, filtered the library, switched layout, tracked pages, verified completion, the completion date, notes, bookmarks and session history after a hard reload and deleted the test account.
+- The local API on port 8081 runs the verified Java 21 build. An independent edit raised the Maven target to Java 25 after the test build was staged. See the Java 25 runtime upgrade section above for current verification and the test-compilation blocker. Use JDK 25 when rebuilding.
+- Validated the updated ER diagram against 33 foreign keys and checked Markdown links and YAML. No public deployment was attempted.
+
+## Phase 5 record
+
+### Implementation
+
+- Added the [discovery package](backend/src/main/java/com/luma/books/discovery/) with the `BookProvider` contract, HTTP adapter, Open Library mapping, validation, public search, suggestions, details, cache and import service. Added Caffeine to the Maven dependencies and resolved tree. Updated the Spring public GET allowlist, configuration and `.env.example`.
+- Added [migration V7](backend/src/main/resources/db/migration/V7__catalog_identifiers.sql) and extended [the personal library](backend/src/main/java/com/luma/library/PersonalLibraryController.java) to save work IDs without requiring an ISBN. Guest snapshots and private account records remain separate.
+- Updated [catalog components](frontend/src/features/catalog/), reader storage, routes, reading pages and styles. Added work details, related titles, explicit cache labels, filtering, paging and a dedicated local collection. Updated both legacy adapters and the original page to eliminate fixed result lists, artificial totals and unsupported statistics.
+- Added [mock provider tests](backend/src/test/java/com/luma/books/discovery/OpenLibraryTest.java), extended HTTP integration and migration tests and added [frontend contract checks](frontend/src/features/catalog/discovery.test.ts). Updated the README, setup, design, architecture, database, authentication and roadmap documents.
+
+### Engineering decisions
+
+A work identifies a title across editions. The edition provides its ISBN, publication date and page count. A book can be saved before those details are available. Discovery fetches public metadata outside write transactions. Separate page counts and provider totals keep pagination honest. A bounded cache reduces repeated calls. Query-specific state and fetch cancellation prevent old responses from replacing the active search.
+
+### Verification
+
+- Java 21 Maven Wrapper clean verification passed 27 tests against isolated native PostgreSQL with pgvector. Verified the dependency tree and build inputs. The local API on port 8081 now serves the Phase 5 build. Docker and the default Testcontainers run remain unverified on this host.
+- Production frontend build, ESLint, Prettier and 15 Vitest cases passed. The standalone Java source compiled and the Netlify handler passed mocked success, limit, zero, missing-total, malformed and failure checks.
+- Live checks through Vite exercised title, ISBN, author, genre, language, sort, detail enrichment, a repeat cache hit and a unique no-match query. Browser checks at 390 and 1360 pixels covered work details, guest saving and reload, separate curated search, suggestions, empty results, retry, paging and delayed responses.
+- Availability of covers, descriptions, editions and reading access depends on the provider. The rate limiter and cache apply to one process. A production deployment needs coordinated quotas across replicas and an identified operator contact. No public deployment was made.
+
+### Run locally
+
+See [the discovery guide](docs/discovery.md). Start PostgreSQL with `docker compose up -d --wait db`, run `.\mvnw.cmd spring-boot:run` from `backend` and `npm --prefix frontend run dev` from the root. Use [Explore](http://localhost:5173/explore) for public search or [Luma’s collection](http://localhost:5173/collection) for bundled titles.
+
+Suggested commit — `feat(discovery): integrate Open Library search, work details and saved titles`
+
+## Phase 4 record
+
+### Implementation
+
+- Added Spring Security, OAuth2 Client and mail starters to `backend/pom.xml` and updated `dependencies.lock`. Updated Spring profiles, the CORS allowlist, `.env.example` and Compose with a loopback-only Mailpit inbox.
+- Added [account services, filters, security policy and controllers](backend/src/main/java/com/luma/auth/), updated user persistence, introduced Flyway V5–V6 and aligned the development seed. Existing READER assignments become USER. New accounts never grant themselves ADMIN.
+- Added [personal reading endpoints](backend/src/main/java/com/luma/library/PersonalLibraryController.java) and owner-scoped queries for private resource summaries. The 20 bundled ISBNs now resolve to database works. Browser guests keep their existing data separately.
+- Added the [React session provider and API client](frontend/src/features/auth/), account forms, protected routes and server-backed shelf updates. Updated navigation, reading views and account styles.
+- Added [HTTP integration tests](backend/src/test/java/com/luma/AccountTest.java) and frontend account-client tests. Updated migration and security expectations, README, architecture, roadmap, database, setup and design documentation.
+
+### Decisions
+
+First-party cookies keep the session identifier inaccessible to React. Spring Security checks CSRF on writes. An authenticated request rechecks the current account, role grants and session epoch. Changing a password increments the epoch to invalidate other sessions. Account creation requires proving control of the address before choosing a password. Reset and deletion use separate single-use tokens. ADMIN access does not change resource ownership.
+
+### Validation
+
+- Java 21 Maven Wrapper clean verification passed 19 backend tests with native PostgreSQL 17 and pgvector on an isolated local port. The default Docker-backed Testcontainers path remains unverified on this host. The build used a separate source copy to avoid the Windows lock on the original server JAR.
+- Frontend type checking and production build, formatting, lint and 11 Vitest cases passed.
+- A mobile-width headless Chrome run with local Mailpit exercised the protected route, registration, verification, login, profile rename, saving a book, reloading, guest isolation, logout, password recovery, signing in again and confirmed account deletion. No external messages were sent.
+- The Google authorization redirect and subject mapping were tested with development values. Real Google consent, authenticated external SMTP and deployed HTTPS settings require staging credentials and infrastructure. Sessions, throttling and the mail queue currently run in one JVM.
+- Started the packaged application against the original development database. Flyway upgraded V1 to V6. The Vite proxy returned readiness `UP`, an anonymous session and a CSRF response with an HttpOnly, SameSite=Lax development cookie. The local inbox is available on port 8025.
+
+### Run locally
+
+Configure `.env` from `.env.example`. Run `docker compose up -d --wait db mailpit`. In `backend/` run `.\mvnw.cmd clean verify` then `.\mvnw.cmd spring-boot:run`. In another root terminal run `npm --prefix frontend ci` and `npm --prefix frontend run dev`. Follow [the account guide](docs/authentication.md) to verify email with Mailpit, configure Google and grant roles.
+
+Suggested commit — `feat(auth): secure reader accounts and private libraries with Spring Security`
+
+## Phase 3 record
+
+### Implementation
+
+- Added Flyway V2–V4 under [db/migration](backend/src/main/resources/db/migration/).
+  V1 remains unchanged. Added [development fixtures](backend/dev/seed.sql)
+  outside the packaged resources.
+- Added 25 entities and 25 repositories in [the backend features](backend/src/main/java/com/luma/),
+  shared audit and version handling, transactional `ReadingService` and
+  `EmbeddingService`, and embedding settings in `application.yml` and `.env.example`.
+- Updated `backend/pom.xml` and `backend/dependencies.lock` for Hibernate Vector
+  and PostgreSQL Testcontainers. Added `DatabaseTest` and `DatabaseTestSupport`,
+  shared the setup with `FoundationTest` and clarified the CI verification step.
+- Added [DATABASE.md](DATABASE.md) with the Mermaid diagram, commands and design
+  rationale. Updated the README, setup guide, architecture and roadmap.
+
+A work has one progress record per reader even when several shelves contain it.
+The database rejects invalid combinations and stale updates. A session and its
+progress change commit together. Storing embeddings separately lets two model
+versions reuse the same source passage while PostgreSQL checks each vector length.
+
+### Validation and local execution
+
+- Java 21 Maven Wrapper `clean verify` passed 15 tests (11 persistence and 4 HTTP)
+  against isolated native PostgreSQL 17.12 with pgvector 0.8.7. No tests were skipped.
+  The initial packaging step hit a Windows lock on the running JAR. A clean build
+  in a separate copy of the backend passed and reproduced `dependencies.lock`.
+- Verified clean V1–V4 migrations, a repeat migration with zero pending changes,
+  and an upgrade on a separate database initialized through V1. The packaged
+  service returned `UP` before and after the upgrade. Hibernate validated V4.
+  Checked the diagram against all 30 foreign keys.
+- Docker was unavailable. The default Testcontainers run stopped at Docker
+  discovery. The native run used `-Dluma.test.localPort=55433`. The container
+  startup path and GitHub Actions run still need verification on a Docker host.
+- For a local run, configure `.env` per [README.md](README.md), start
+  `docker compose up -d --wait db` and from `backend/` run `.\mvnw.cmd clean verify`
+  then `.\mvnw.cmd spring-boot:run`. See [the database guide](DATABASE.md)
+  for the explicit local test override and optional seed.
+
+The running development database was left unchanged. Authentication, private
+HTTP APIs, browser synchronization, file processing, AI providers, vector search
+and historical goal reporting are outside this phase.
+
+Suggested commit — `feat(db): add normalized Luma persistence and pgvector safeguards`
+
+## Phase 2 record
+
+Run `npm --prefix frontend ci` once, then `npm --prefix frontend run dev` from the root.
+Open [Luma](http://localhost:5173). For the Settings health check, start the
+backend and database as explained in [README.md](README.md).
+
+| Area | Changes |
+| --- | --- |
+| Navigation and screens | Replaced the preview in `frontend/src/main.tsx`, `layouts/` and `pages/` with the requested ten page designs. Sign-in and registration have separate routes. |
+| Shared design | Added `components/Primitives.tsx`, theme tokens in `styles.css`, responsive rules in `styles/`, illustrations in `assets/` and a favicon in `public/`. Updated the frontend npm manifest and lockfile for local fonts and Lucide icons. |
+| Discovery | Added `features/catalog/`, `public/catalog.json` and 20 verified cover images in `public/covers/`. URL parameters preserve search and sorting when the reader reloads or shares the page. |
+| Reading | `features/reader/` stores local shelf, progress, name and preference changes. Dashboard counts derive from the same records. This avoids separate counters drifting out of sync. The existing readiness check moved to Settings. |
+| Documentation | Updated README, architecture and roadmap. The [design guide](docs/design.md) covers the component system, source data and illustration prompts. |
+
+### Verification evidence
+
+- Production TypeScript and Vite build, ESLint and Prettier checks passed. Eight
+  Vitest cases passed, including five new tests covering curated results, covers,
+  invalid catalog records, progress rules and unavailable browser storage.
+- Headless Chrome checked the routes at 320, 360, 768 and 1280 CSS pixels,
+  including an empty search. No document overflow was observed. Reviewed
+  desktop, tablet and phone screenshots and both day and night illustrations.
+- Automated axe-core scans on 12 route states in desktop light and mobile dark
+  themes found no violations after fixes. This is limited to the tested states
+  in Chrome. Full screen-reader and cross-browser certification was not performed.
+- Exercised the skip link, keyboard dialog dismissal and focus restoration,
+  carousel, search, filters, sorting, shelf edits, reload persistence, mobile
+  navigation, profile edits, theme changes and reduced motion. Simulated a
+  catalog 503, checked the loading and retry states and recovered all 20 books.
+
+### Current limits
+
+Search covers the bundled collection. Reading progress is entered manually and
+saved in this browser. There is no server sync, account creation, AI answer
+generation or document storage. Unavailable actions are disabled. No backend
+or legacy code was changed during the UI phase.
+
+Suggested commit — `feat: redesign Luma with responsive discovery and local reading shelves`
+
+## Phase 1 record
+
+The new applications live alongside both original entry points. The
+[quick start](README.md) covers a fresh setup and the [operations guide](docs/setup.md)
+lists environment variables, build commands, checks and troubleshooting.
+
+| Area | Delivered |
+| --- | --- |
+| `frontend/` | Vite, React, TypeScript, Router, TanStack Query, Tailwind CSS, ESLint, Prettier and a responsive Luma preview with a real readiness check. npm lockfile and three Vitest cases. |
+| `backend/` | Maven Wrapper 3.3.4 with Maven 3.9.11, Java 25, Spring Boot 4.1.4, Validation, Web MVC, JPA, PostgreSQL, Flyway, Actuator, springdoc 3.2.1, resolved dependency tree and HTTP integration tests. |
+| Backend configuration | Development and production profiles, explicit CORS origins, ECS console logs, MVC problem details with error IDs, OpenAPI and a database-aware health endpoint. Future feature packages contain only package declarations. |
+| Environment | Root Compose file pins a PostgreSQL 17 image with pgvector. Flyway enables the extension. Added `.env.example`, ignore rules and wrapper line endings. Removed IntelliJ metadata from Git tracking while retaining local files. |
+| Delivery | Added the GitHub Actions workflow and `infrastructure/smoke.sh`. Replaced aspirational README instructions with working entry points and recorded remaining checks in the roadmap. |
+
+### Verification evidence
+
+- Node 26.15.0 installed the frontend dependencies. TypeScript and the Vite
+  production build, lint, formatting and three tests passed. Headless Chrome
+  at 1360 and 375 pixels showed the connected state without horizontal overflow.
+  The manual check button worked at both sizes.
+- Maven Wrapper `clean verify` passed all four integration tests with JDK 21.
+  They exercised pgvector distance, readiness, CORS, OpenAPI, 404 and 405 handling.
+  Spring ran against the same migrated database again from the packaged JAR.
+  The production profile returned 200 for readiness and 404 for disabled API docs.
+- Docker Engine was absent. The local test used isolated Windows PostgreSQL 17.12
+  binaries with the 0.8.7 pgvector extension on loopback port 55432. Test files
+  and unique credentials were kept under ignored `.local/`. The standard Compose
+  configuration uses port 5432. The Compose and Actions files passed schema
+  checks and the smoke script passed Bash syntax validation. Container startup
+  and a hosted Actions run still need verification in a Docker environment.
+- The Vite proxy on 5173 reached Spring on 8081. Stopping PostgreSQL changed
+  readiness from 200 UP to 503 DOWN while liveness stayed 200 UP. Restarting
+  PostgreSQL restored readiness without restarting either app. The legacy Java
+  homepage remained reachable on 8080 throughout.
+
+### Why the distinction matters
+
+Liveness answers whether the application process is functioning. Readiness
+answers whether it can serve a request with its required dependencies. Restarting
+Java during a database outage would leave the outage unresolved. The separate
+probes tell an operator which component to investigate.
+
+The legacy search, fallback and templated responses still behave as recorded in
+the [audit](AUDIT.md). The new shell does not expose them as new features.
+Authentication, reader data, catalog migration and AI remain future work.
+
+Suggested commit — `feat: establish the Luma monorepo with database-backed readiness`
+
+## Phase 0 record
+
+Reviewed local branch `main` at `1312902`, including the Java and Netlify
+paths, public interface, README, IDE configuration, npm manifests and lockfile.
+The standards and tracker were already present as untracked files.
+
+| File | Change |
+| --- | --- |
+| [AUDIT.md](AUDIT.md) | Created. Current diagram, findings F1–F8, code references, runtime evidence and README discrepancies. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Created. Target diagram, modules, folder layout, API and database proposals, migration and rollback. |
+| [ROADMAP.md](ROADMAP.md) | Created. Priorities, dependencies, risks and acceptance criteria for each phase. |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Updated this tracker while preserving the original baseline and standards setup record. |
+
+### Checks and results
+
+- Java 21.0.12.1 was available. The running Java server returned 200 for the
+  homepage and 404 for the README's example query route. A two-item search
+  returned eight books and an artificial total of 1,000.
+- JShell reproduced two parser errors with synthetic input. A valid space hid
+  the results and an empty author array produced the author name `key`.
+- Node 26.15.0 invoked the exported Netlify handler directly. Simulated success,
+  empty results, HTTP 503, timeout exception and malformed JSON covered both
+  endpoints. The [evidence table](AUDIT.md#evidence-from-local-checks) records
+  the outcomes. These were temporary checks with no fixtures added to the app.
+- No automated suite, Maven project or npm build script exists. No production
+  build, deployed Netlify test, browser accessibility pass or live upstream
+  availability check was performed. No application files were changed or deleted.
+
+### Engineering lessons
+
+A page length measures what arrived in one response. A total describes all
+matching works and needs separate evidence. Treating provider failure as a
+successful match makes both the UI and monitoring unreliable. The proposed
+single catalog service gives every consumer the same definition of success.
+
+A catalog lookup can suggest a book by title. Research answers need passages
+that the reader is authorized to access, generation based on those passages,
+and citations that the reader can verify. This dependency explains why identity
+and ingestion precede RAG in the roadmap.
+
+Suggested commit — `docs: audit Luma and plan the 2.0 migration`
+
+## Phase 0 implementation baseline (historical)
+
+- `src/Main.java`: standalone Java HTTP server with an embedded web interface,
+  catalog search, and a templated recommendation endpoint. Starts on port 8080
+  and uses Java 21 virtual threads.
+- `public/index.html`: static web interface for the Netlify deployment.
+- `netlify/functions/api.mts`: TypeScript catalog search and templated
+  recommendation endpoints using Open Library.
+- `netlify.toml`: static publishing and functions configuration.
+- `package.json`: declares `@netlify/functions`; no build or test scripts.
+- `README.md`: contains aspirational architecture and generic startup guidance
+  that will need to be synchronized with the migration.
+
+The React/Spring Boot application, persistence, authentication, document ingestion,
+vector retrieval, model-backed answers, and target infrastructure are not yet
+implemented. No automated test suite was found in the inspected project files.
+
+## Known conflicts to address in an explicitly requested phase
+
+- Both API implementations substitute a built-in catalog when retrieval fails;
+  the responses do not clearly distinguish this fallback from live results.
+- Search totals use an artificial minimum of 1,000 rather than an actual count.
+- The ask endpoints generate templated recommendations, not model-backed RAG
+  answers. Existing RAG-related claims must not be treated as implemented features.
+- The Java and Netlify implementations duplicate responsibilities and must be
+  considered when planning a migration that preserves working functionality.
+
+## Completed: standards setup
+
+- Created `AGENTS.md` with the user's engineering and phase workflow requirements.
+- Created this progress tracker with an inspected baseline and known limitations.
+- Validation: inspected repository file inventory, dependency manifest, deployment
+  configuration, and relevant server code. Documentation-only changes; no
+  application build or test run required.
+- Runtime code and dependency versions were not changed.
+
+## Legacy local execution
+
+With Java 25 installed, run from the repository root:
+
+```powershell
+java src/Main.java
+```
+
+Open http://localhost:8080. Stop the server with Ctrl+C. If the server from an
+earlier session is still running, use that instance or stop it before restarting.
+
+The local Java server serves its own embedded page. The static Netlify page
+requires the function routes as well. There is no npm start script. To inspect
+the current Java search response from a second PowerShell terminal, run
+
+```powershell
+Invoke-RestMethod -Uri 'http://localhost:8080/api/search?q=magic%20realism&limit=2'
+```
+
+Compare the number of returned books with the requested limit and reported
+total. The provider response can vary. The fallback and count issues remain open.
+
+## Next phase
+
+Wait for the next explicit phase request. Reinspect the checkout and review
+the [roadmap](ROADMAP.md) before implementation.

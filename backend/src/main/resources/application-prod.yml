@@ -1,0 +1,32 @@
+server:
+  servlet:
+    session:
+      cookie:
+        name: __Host-LUMA_SESSION
+luma:
+  documents:
+    bucket: ${DOCUMENT_BUCKET}
+    region: ${DOCUMENT_REGION}
+    endpoint: ${DOCUMENT_ENDPOINT:}
+    path-style: ${DOCUMENT_PATH_STYLE:false}
+  auth:
+    origin: ${APP_ORIGIN}
+    sender: ${MAIL_FROM}
+spring:
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

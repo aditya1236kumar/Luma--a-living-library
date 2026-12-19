@@ -2,17 +2,6 @@ import type { Config } from "@netlify/functions";
 
 type Book = { title: string; author: string; year: string; cover: string; key: string };
 
-const FALLBACK: [string, string, string, string][] = [
-  ["The Left Hand of Darkness", "Ursula K. Le Guin", "1969", "/works/OL59864W"],
-  ["Pride and Prejudice", "Jane Austen", "1813", "/works/OL66534W"],
-  ["The Dispossessed", "Ursula K. Le Guin", "1974", "/works/OL59882W"],
-  ["One Hundred Years of Solitude", "Gabriel García Márquez", "1967", "/works/OL266894W"],
-  ["The Master and Margarita", "Mikhail Bulgakov", "1967", "/works/OL362842W"],
-  ["Kindred", "Octavia E. Butler", "1979", "/works/OL73402W"],
-  ["The Odyssey", "Homer", "800", "/works/OL45804W"],
-  ["Invisible Cities", "Italo Calvino", "1972", "/works/OL2117793W"],
-];
-
 const toBook = (title: string, author: string, year: string, coverId: string, key: string): Book => ({
   title,
   author: author || "Unknown author",
@@ -21,31 +10,29 @@ const toBook = (title: string, author: string, year: string, coverId: string, ke
   key: `https://openlibrary.org${key}`,
 });
 
-const fallback = () => FALLBACK.map(([t, a, y, k]) => toBook(t, a, y, "", k));
-
-async function retrieve(term: string, page: number, limit: number): Promise<Book[]> {
-  try {
-    const url =
-      "https://openlibrary.org/search.json?q=" + encodeURIComponent(term) +
-      `&page=${page}&limit=${limit}&fields=title,author_name,first_publish_year,cover_i,key,subject`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": "LumaLibrary/1.0 (educational demo)" },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const books: Book[] = (data.docs ?? [])
-        .filter((d: any) => d.title)
-        .slice(0, 24)
-        .map((d: any) =>
-          toBook(d.title, d.author_name?.[0] ?? "", d.first_publish_year?.toString() ?? "", d.cover_i?.toString() ?? "", d.key ?? ""),
-        );
-      if (books.length) return books;
-    }
-  } catch {
-    // Fall through to the built-in catalog so the page stays useful.
+async function retrieve(term: string, page: number, limit: number) {
+  const params = new URLSearchParams({
+    q: term, page: String(page), limit: String(limit), fields: "title,author_name,first_publish_year,cover_i,key",
+  });
+  const response = await fetch("https://openlibrary.org/search.json?" + params, {
+    headers: { "User-Agent": "LumaLibrary/1.0" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error("Provider unavailable");
+  const data = await response.json();
+  if (!Array.isArray(data.docs)) throw new Error("Invalid response");
+  const books: Book[] = [];
+  for (const doc of data.docs) {
+    if (books.length === limit) break;
+    if (!doc?.title || typeof doc.title !== "string" || !/^\/works\/OL[0-9]+W$/.test(doc.key)) continue;
+    const author = Array.isArray(doc.author_name) ? doc.author_name.join(", ") : "";
+    books.push(toBook(doc.title, author, String(doc.first_publish_year ?? ""),
+      Number.isInteger(doc.cover_i) ? String(doc.cover_i) : "", doc.key));
   }
-  return fallback();
+  if (!books.length && data.docs.length) throw new Error("Invalid response");
+  const count = data.numFound ?? data.num_found;
+  return { books, total: Number.isSafeInteger(count) && count >= 0 ? count : null,
+    totalExact: data.numFoundExact === true };
 }
 
 const int = (v: string | null, d: number) => {
@@ -54,35 +41,26 @@ const int = (v: string | null, d: number) => {
 };
 
 const json = (body: unknown) =>
-  Response.json(body, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=60" } });
+  Response.json(body, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
 
 export default async (req: Request) => {
   const url = new URL(req.url);
   const params = url.searchParams;
 
-  if (url.pathname === "/api/search") {
-    const term = params.get("q") || "classic literature";
-    const page = int(params.get("page"), 1);
-    const limit = Math.min(int(params.get("limit"), 12), 24);
-    const books = await retrieve(term, page, limit);
-    return json({ query: term, page, books, total: Math.max(books.length, 1000) });
-  }
-
-  if (url.pathname === "/api/ask") {
-    const question = params.get("q") || "What should I read?";
-    const context = await retrieve(question, 1, 5);
-    let answer: string;
-    if (!context.length) {
-      answer = "I couldn't find a close match yet. Try a title, author, genre, or theme.";
-    } else {
-      answer = `Based on the library's retrieved catalog, I'd start with ${context[0].title} by ${context[0].author}. It is a strong match for your question`;
-      const nearby = context.slice(1, 3).map((b) => b.title);
-      if (nearby.length) answer += `, with ${nearby.join(" and ")} as nearby reads`;
-      answer += ".";
+  try {
+    if (url.pathname === "/api/search") {
+      const term = params.get("q") || "classic literature";
+      const page = int(params.get("page"), 1);
+      const limit = Math.min(int(params.get("limit"), 12), 24);
+      return json({ query: term, page, ...await retrieve(term, page, limit) });
     }
-    return json({ answer, sources: context });
+    if (url.pathname === "/api/ask") {
+      const { books } = await retrieve(params.get("q") || "What should I read?", 1, 5);
+      return json({ answer: books.length ? "Catalog suggestions from Open Library." : "No matching books.", sources: books });
+    }
+  } catch {
+    return Response.json({ error: "Catalog unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
-
   return new Response("Not found", { status: 404 });
 };
 

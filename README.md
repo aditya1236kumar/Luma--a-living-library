@@ -1,346 +1,96 @@
-# ✨ Luma — A Living Library
+# Luma — A Living Library
 
-<p align="center">
-  <img src="assets/luma-hero.png" alt="Luma — A Living Library" width="100%">
-</p>
+Luma is a digital library with live [Open Library discovery](docs/discovery.md) and a separate collection of 20 handpicked books. Search titles, authors, subjects or ISBNs. Filter by genre, language or first publication year. Save a work to your library and track your reading as a guest or through a verified account. Signed-in readers can [upload and organize private PDFs and TXT files](docs/ingestion.md) and preview extracted passages. AI answers remain future work.
 
-<p align="center">
-  <strong>Ask. Learn. Explore. 🚀</strong>
-</p>
+Signed-in readers can [manage a personal library](docs/library.md), track pages, dates and sessions, and keep private notes, bookmarks, ratings and reviews. Guest shelves stay in the browser.
 
-<p align="center">
-  A RAG-powered intelligent library that turns stored knowledge into something you can actually talk to.
-</p>
+## Try the frontend
 
-<p align="center">
-  <a href="https://github.com/aditya1236kumar/Luma--a-living-library">⭐ View on GitHub</a>
-  ·
-  <a href="#-features">Features</a>
-  ·
-  <a href="#-architecture">Architecture</a>
-  ·
-  <a href="#-getting-started">Getting Started</a>
-</p>
+From the root, use Node 26.15.0 and npm to run the interface independently.
 
----
-
-## 🧠 What is Luma?
-
-**Luma — A Living Library** is a **Retrieval-Augmented Generation (RAG)** based web application designed to make knowledge searchable, conversational, and useful.
-
-Instead of simply storing documents and expecting users to hunt through them, Luma brings those documents into an AI-powered retrieval pipeline.
-
-> **Store knowledge → retrieve the right context → generate a useful answer.**
-
-Luma is also designed around a **REST API**, making the intelligence behind the library accessible to other applications and services.
-
----
-
-## 🔥 Why "A Living Library"?
-
-Traditional libraries store knowledge.
-
-**Luma interacts with it.**
-
-With RAG, your knowledge base becomes more than a collection of files. Users can ask questions in natural language and receive responses based on the relevant information retrieved from the library.
-
-The goal is simple:
-
-### 📚 Make your knowledge feel alive.
-
----
-
-## ✨ Features
-
-- 🤖 **RAG-powered question answering**
-- 🔎 **Semantic knowledge retrieval**
-- 📚 **Document-based knowledge library**
-- 🧠 **Context-aware AI responses**
-- 🌐 **REST API for integration**
-- 💬 **Natural-language interaction**
-- 🗂️ **Structured knowledge storage**
-- 🚀 **Designed for future expansion**
-- 🧩 **Clean separation between web, API, and AI functionality**
-
----
-
-## 🏗️ Architecture
-
-At a high level, Luma follows the RAG pattern:
-
-```mermaid
-flowchart LR
-    A[📚 Documents] --> B[✂️ Chunking]
-    B --> C[🧠 Embeddings]
-    C --> D[(🗄️ Vector Store)]
-
-    U[👤 User Query] --> E[🔍 Retriever]
-    E --> D
-    D --> F[📖 Relevant Context]
-
-    F --> G[🤖 LLM]
-    U --> G
-    G --> H[💬 Context-Aware Response]
-
-    H --> I[🌐 REST API]
-    I --> J[🖥️ Web Application]
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
 ```
 
-### 🔄 The flow
+Open [Luma](http://localhost:5173). Choose a book and use its bookmark to set a shelf or progress. The reader menu opens the dashboard, profile and settings. The [curated collection](http://localhost:5173/collection) and its covers ship with the frontend. Live search, Open Library work details, accounts and the service check require Spring. See the [design guide](docs/design.md) for component conventions, book sources and illustration credits.
 
-1. **Documents enter the library**
-2. Documents are split into useful chunks
-3. Chunks are transformed into embeddings
-4. Embeddings are stored for semantic retrieval
-5. A user asks a question
-6. Luma retrieves the most relevant context
-7. The retrieved context is provided to the LLM
-8. The LLM generates a context-aware response
-9. The response is exposed through the application/API
+## Start Luma 2.0 locally
 
-This is the core idea behind Retrieval-Augmented Generation: **retrieve relevant knowledge first, then generate with that knowledge.**
+Use JDK 25, Node.js 26.15.0 with npm, Docker Engine with Linux containers and Docker Compose v2 or later. The Maven Wrapper downloads Maven 3.9.11 on first use. Run commands from the repository root in PowerShell.
 
----
+1. Create a local configuration file once. Keep an existing file if you already have one.
 
-## 🧩 Tech Stack
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
+   ```
 
-> Update the versions/dependencies below to match the exact implementation as the project evolves.
+   Set `DB_PASSWORD` to a unique local value. A random hexadecimal string works consistently across Compose and Spring's properties parser. For example, generate one locally with `node -p "require('node:crypto').randomBytes(24).toString('hex')"`. Save it without quotes. Keep secrets out of `VITE_` variables, which the browser can read.
 
-| Layer | Technology |
-|---|---|
-| 🎨 Frontend | HTML, CSS, JavaScript |
-| ⚙️ Backend | Java |
-| 🌱 Web/API | Spring Boot / REST |
-| 🗄️ Database | MySQL |
-| 🧠 AI Pattern | RAG |
-| 🔗 Integration | REST API |
-| 🛠️ Development | Git + GitHub |
+2. Start the database, verify the backend and run it in the first terminal.
 
----
+   ```powershell
+   docker compose up -d --wait db mailpit
+   Set-Location backend
+   .\mvnw.cmd clean verify
+   .\mvnw.cmd spring-boot:run
+   ```
 
-## 🌐 REST API
+   Tests start a separate PostgreSQL instance through Testcontainers. The application uses the Compose database. On startup Flyway enables pgvector and creates the [database schema](DATABASE.md). Wait for the Spring startup message. On macOS or Linux use `cp .env.example .env`, edit the password, then use `cd backend` and `./mvnw` in place of the Windows commands.
 
-One of Luma's important goals is to keep the intelligence accessible outside the UI.
+3. In a second terminal at the repository root, start the frontend.
 
-That means another application could eventually communicate with Luma through HTTP instead of needing to know how the internal RAG pipeline works.
+   ```powershell
+   npm --prefix frontend ci
+   npm --prefix frontend run dev
+   ```
 
-### Example request
+4. Open [Settings](http://localhost:5173/settings). The status panel should say **Library connected**. Run this from a third terminal to verify the same path through Vite.
 
-```http
-POST /api/query
-Content-Type: application/json
+   ```powershell
+   Invoke-RestMethod http://localhost:5173/api/v1/health
+   docker compose exec db psql -U luma -d luma -c '\dx vector'
+   ```
+
+   Expect `UP` and a pgvector extension version. Substitute your own user and database if you changed the defaults. Use Ctrl+C in each app terminal, then `docker compose stop db mailpit`. Data persists in a named volume.
+
+5. [Register](http://localhost:5173/register) with a test address and follow the verification link in [Mailpit](http://localhost:8025). This local inbox captures email on your computer. See [Authentication](docs/authentication.md) for real SMTP, Google OAuth, session security and ADMIN setup.
+
+6. Try [a title search](http://localhost:5173/explore?field=title&q=Fantastic+Mr+Fox) and open a work. For regular traffic configure `OPEN_LIBRARY_CONTACT` with an operator email. See [provider limits and troubleshooting](docs/discovery.md).
+
+## Workspace
+
+| Location | Purpose |
+| --- | --- |
+| [frontend](frontend/) | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, ESLint, Prettier and Vitest |
+| [backend](backend/) | Java 25, Maven Wrapper, Spring Boot MVC, Validation, JPA, Flyway, Actuator, springdoc and PostgreSQL |
+| [docker-compose.yml](docker-compose.yml) | Local PostgreSQL 17 with pgvector, loopback port and persistent storage |
+| [infrastructure](infrastructure/) | CI smoke check for web proxy, database outage and recovery |
+| [.github/workflows](.github/workflows/) | Clean builds, tests, dependency comparison and service checks |
+| [docs](docs/setup.md) | Profiles, configuration, production build, test commands and troubleshooting |
+| [DATABASE.md](DATABASE.md) | Entity diagram, migration checks, optional seed, pgvector configuration and performance |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Completed work, validation and limitations |
+
+See [the Phase 0 audit](AUDIT.md) for the legacy architecture, [the design](ARCHITECTURE.md) for the proposed system and [the roadmap](ROADMAP.md) for acceptance criteria.
+
+## Service endpoints
+
+| Development URL | Purpose |
+| --- | --- |
+| [Frontend](http://localhost:5173) | Discovery, local library and reading dashboard. Settings shows a service check every 30 seconds and a manual retry. |
+| [Readiness](http://localhost:8081/api/v1/health) | HTTP 200 with `{"status":"UP"}` or 503 with `{"status":"DOWN"}` |
+| [Liveness](http://localhost:8081/actuator/health/liveness) | Process health, independent of PostgreSQL |
+| [Swagger UI](http://localhost:8081/swagger-ui/index.html) · [OpenAPI JSON](http://localhost:8081/v3/api-docs) | Generated API documentation in development |
+
+## Original Luma
+
+Start the original JDK-only server in its own terminal from the root.
+
+```powershell
+java src/Main.java
 ```
 
-```json
-{
-  "question": "What is Luma?"
-}
-```
+Open [the original library](http://localhost:8080). To link it from the preview, set `VITE_LEGACY_URL=http://localhost:8080` in `.env` and restart Vite.
 
-### Example response
-
-```json
-{
-  "answer": "Luma is a RAG-powered living library...",
-  "sources": [
-    {
-      "title": "Luma Documentation"
-    }
-  ]
-}
-```
-
-> **Note:** The exact endpoints and response schema should match the controllers implemented in the current source code.
-
----
-
-## 🖼️ Project Visual
-
-<p align="center">
-  <img src="assets/luma-showcase.png" alt="Luma project showcase" width="100%">
-</p>
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/aditya1236kumar/Luma--a-living-library.git
-cd Luma--a-living-library
-```
-
-### 2. Configure your environment
-
-Set the required database and AI/RAG configuration for your local environment.
-
-**Never commit API keys or passwords to GitHub.**
-
-A good approach is to keep secrets in environment variables or a local configuration file that is excluded through `.gitignore`.
-
-### 3. Start the backend
-
-Use the build/run command configured by the project.
-
-For a Maven-based Spring Boot setup, this commonly looks like:
-
-```bash
-mvn spring-boot:run
-```
-
-### 4. Open the application
-
-Once the backend is running, open the configured local web address in your browser.
-
----
-
-## 📁 Project Structure
-
-A clean structure for the growing project can look like:
-
-```text
-Luma--a-living-library/
-│
-├── src/
-│   └── ...
-│
-├── assets/
-│   ├── luma-hero.png
-│   └── luma-showcase.png
-│
-├── .gitignore
-├── README.md
-└── ...
-```
-
----
-
-## 🎯 Project Goals
-
-Luma is being built with a bigger vision than simply making another chatbot.
-
-### Current direction
-
-- [x] Build the core project foundation
-- [ ] Connect the complete RAG pipeline
-- [ ] Add robust document ingestion
-- [ ] Improve semantic retrieval
-- [ ] Expose clean REST endpoints
-- [ ] Build a polished web interface
-- [ ] Add source/citation visibility
-- [ ] Improve error handling
-- [ ] Add automated tests
-- [ ] Add deployment configuration
-- [ ] Make the knowledge base continuously extensible
-
----
-
-## 🛣️ Roadmap
-
-### 🌱 Phase 1 — Foundation
-- Backend/API foundation
-- Database integration
-- Basic UI
-- Initial knowledge model
-
-### 🧠 Phase 2 — Intelligence
-- Document ingestion
-- Chunking
-- Embeddings
-- Vector retrieval
-- RAG response generation
-
-### 🌐 Phase 3 — API
-- Query endpoints
-- Document endpoints
-- Health/status endpoints
-- API documentation
-
-### 🚀 Phase 4 — Production
-- Authentication
-- Rate limiting
-- Better observability
-- Automated testing
-- Dockerization
-- Cloud deployment
-
----
-
-## 💡 What makes this project interesting?
-
-Luma combines several areas of modern software engineering into one project:
-
-**Full Stack Development**  
-→ Build the interface users actually interact with.
-
-**Backend Engineering**  
-→ Design services and REST APIs.
-
-**Databases**  
-→ Persist and organize application knowledge.
-
-**AI Engineering**  
-→ Build a RAG pipeline instead of relying on a plain chatbot.
-
-**API Design**  
-→ Make the AI functionality reusable by other applications.
-
-**System Design**  
-→ Connect all of the above into one working product.
-
----
-
-## 🤝 Contributing
-
-Luma is built with the idea that good software gets better when people build together.
-
-If you'd like to contribute:
-
-```bash
-git checkout -b feature/your-feature
-```
-
-Make your changes, test them, commit them, and open a pull request.
-
-Ideas, improvements, bug fixes, documentation, and experiments are all welcome. 💜
-
----
-
-## ⭐ Support the Project
-
-If you find **Luma — A Living Library** interesting:
-
-- ⭐ Star the repository
-- 🍴 Fork it
-- 🐛 Open an issue
-- 💡 Suggest an improvement
-- 🔧 Submit a pull request
-
-Every star, issue, and contribution helps the project grow.
-
----
-
-## 👨‍💻 Project
-
-**Luma — A Living Library**
-
-Built to explore the intersection of:
-
-`RAG` · `AI` · `Java` · `REST APIs` · `Web Development` · `Databases`
-
-<p align="center">
-
-### 🌌 Knowledge shouldn't just be stored.
-
-### It should be explored.
-
-**Welcome to Luma. ✨**
-
-</p>
-
----
-
-<p align="center">
-  <sub>Built with curiosity, code, and a lot of ☕</sub>
-</p>
+The original `GET /api/search?q=…` and `GET /api/ask?q=…` call Open Library. These legacy adapters report provider totals when available, return empty results for genuine misses and report failures separately. Ask presents catalog suggestions. It does not perform RAG. The separate Netlify setup still serves `public/` and `netlify/functions/` using the root npm files. Running Vite does not deploy or replace that site.

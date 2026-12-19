@@ -1,0 +1,162 @@
+[
+  {
+    "isbn": "9780525559474",
+    "title": "The Midnight Library",
+    "author": "Matt Haig",
+    "year": 2020,
+    "genre": "Fantasy",
+    "summary": "A library between life and death gives Nora Seed a chance to step inside the lives she might have lived."
+  },
+  {
+    "isbn": "9780375704024",
+    "title": "Norwegian Wood",
+    "author": "Haruki Murakami",
+    "year": 1987,
+    "genre": "Fiction",
+    "summary": "A familiar song carries Toru Watanabe back to student life in Tokyo and two relationships shaped by love and loss."
+  },
+  {
+    "isbn": "9781400031702",
+    "title": "The Secret History",
+    "author": "Donna Tartt",
+    "year": 1992,
+    "genre": "Fiction",
+    "summary": "At a small Vermont college, a newcomer falls in with a secretive circle of classics students. Their pursuit of beauty takes a brutal turn."
+  },
+  {
+    "isbn": "9780307278449",
+    "title": "The Bluest Eye",
+    "author": "Toni Morrison",
+    "year": 1970,
+    "genre": "Fiction",
+    "summary": "In 1940s Ohio, Pecola Breedlove wishes for blue eyes. Morrison traces how a community’s ideas about beauty shape a child’s sense of herself."
+  },
+  {
+    "isbn": "9780441172719",
+    "title": "Dune",
+    "author": "Frank Herbert",
+    "year": 1965,
+    "genre": "Science fiction",
+    "summary": "When his family takes control of the desert planet Arrakis, Paul Atreides is drawn into a struggle over its people and a precious resource."
+  },
+  {
+    "isbn": "9780593652886",
+    "title": "The Creative Act",
+    "author": "Rick Rubin",
+    "year": 2023,
+    "genre": "Nonfiction",
+    "summary": "A collection of short reflections on paying attention, making things and building a life around creative practice."
+  },
+  {
+    "isbn": "9780399590504",
+    "title": "Educated",
+    "author": "Tara Westover",
+    "year": 2018,
+    "genre": "Memoir",
+    "summary": "Raised in an isolated family in Idaho, Westover recounts the cost of pursuing an education and questioning the stories she grew up with."
+  },
+  {
+    "isbn": "9780307744432",
+    "title": "The Night Circus",
+    "author": "Erin Morgenstern",
+    "year": 2011,
+    "genre": "Fantasy",
+    "summary": "A traveling circus opens only at night. Behind its black and white tents, two young illusionists are bound to a contest they barely understand."
+  },
+  {
+    "isbn": "9780142004234",
+    "title": "East of Eden",
+    "author": "John Steinbeck",
+    "year": 1952,
+    "genre": "Classics",
+    "summary": "In California’s Salinas Valley, the paths of two families intersect across generations of rivalry, loyalty and difficult choices."
+  },
+  {
+    "isbn": "9780593311295",
+    "title": "Klara and the Sun",
+    "author": "Kazuo Ishiguro",
+    "year": 2021,
+    "genre": "Science fiction",
+    "summary": "Klara, an Artificial Friend, watches the world from a shop window. When a family takes her home, she begins to understand the fragility of human affection."
+  },
+  {
+    "isbn": "9780812968255",
+    "title": "Meditations",
+    "author": "Marcus Aurelius",
+    "year": null,
+    "genre": "Philosophy",
+    "summary": "In private notes written during his years as Roman emperor, Marcus Aurelius turns Stoic ideas into everyday questions of conduct and perspective."
+  },
+  {
+    "isbn": "9780812988406",
+    "title": "When Breath Becomes Air",
+    "author": "Paul Kalanithi",
+    "year": 2016,
+    "genre": "Memoir",
+    "summary": "A neurosurgeon facing terminal illness reflects on moving from doctor to patient and on what gives a life meaning."
+  },
+  {
+    "isbn": "9780143110439",
+    "title": "A Gentleman in Moscow",
+    "author": "Amor Towles",
+    "year": 2016,
+    "genre": "Fiction",
+    "summary": "Sentenced to house arrest in Moscow’s Metropol Hotel, Count Rostov builds a surprisingly expansive life within its walls."
+  },
+  {
+    "isbn": "9780441478125",
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "year": 1969,
+    "genre": "Science fiction",
+    "summary": "An envoy on a frozen planet must rethink his assumptions about gender, trust and power to bring its people into an interstellar alliance."
+  },
+  {
+    "isbn": "9780679775430",
+    "title": "The Wind-Up Bird Chronicle",
+    "author": "Haruki Murakami",
+    "year": 1994,
+    "genre": "Fiction",
+    "summary": "Looking for a missing cat in suburban Tokyo, Toru Okada follows a trail of strange encounters into the secrets of a marriage and a nation’s past."
+  },
+  {
+    "isbn": "9780141439471",
+    "title": "Frankenstein",
+    "author": "Mary Shelley",
+    "year": 1818,
+    "genre": "Classics",
+    "summary": "A scientist gives life to a creature and abandons it. Their intertwined accounts ask what a creator owes the life they bring into the world."
+  },
+  {
+    "isbn": "9780525536291",
+    "title": "The Vanishing Half",
+    "author": "Brit Bennett",
+    "year": 2020,
+    "genre": "Fiction",
+    "summary": "Twin sisters leave their small Louisiana town and take very different paths. Years later, their daughters’ lives intersect."
+  },
+  {
+    "isbn": "9780553380163",
+    "title": "A Brief History of Time",
+    "author": "Stephen Hawking",
+    "year": 1988,
+    "genre": "Nonfiction",
+    "summary": "Hawking introduces the questions behind modern cosmology, from the origins of the universe to the nature of black holes."
+  },
+  {
+    "isbn": "9780525555216",
+    "title": "The Anthropocene Reviewed",
+    "author": "John Green",
+    "year": 2021,
+    "genre": "Nonfiction",
+    "summary": "Green uses the five-star review to explore the human world, moving from small personal memories to the history of an entire species."
+  },
+  {
+    "isbn": "9780142437186",
+    "title": "Siddhartha",
+    "author": "Hermann Hesse",
+    "year": 1922,
+    "genre": "Classics",
+    "summary": "A young man leaves his family and travels through asceticism, wealth and solitude in search of an understanding he can call his own."
+  }
+]
