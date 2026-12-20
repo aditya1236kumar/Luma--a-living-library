@@ -105,6 +105,7 @@ Opt-in models can index extracted passages and answer questions with page citati
 - Updated active Java prerequisites and runtime labels in `README.md`, `DATABASE.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `ROADMAP.md`.
 - No Spring Boot, Maven, container, or application dependency upgrade was required for the runtime-only target.
 - Java 25.0.5.1 and Maven Wrapper 3.9.11 were verified locally.
+- Java 25 was already the committed Maven and CI target when this run began, so no additional runtime or dependency version changes were needed.
 
 ### Validation
 
@@ -112,17 +113,15 @@ Opt-in models can index extracted passages and answer questions with page citati
 - `backend/mvnw.cmd -q -Dmaven.test.skip=true clean compile` passed with Java 25 for production sources.
 - `backend/mvnw.cmd clean test-compile -q` passed on JDK 25 during the current upgrade run.
 - An earlier test compilation exposed a repository method mismatch; the test fixture was subsequently corrected to use `UserRepository.save`.
-- Maven direct-dependency extraction completed successfully.
-- CVE validation found no known CVEs requiring fixes in the direct dependency set.
-- Java 25 legacy `src/Main.java` compilation passed.
+- Maven direct-dependency extraction and CVE validation completed; no known CVEs requiring fixes were found.
 - JDK 21 baseline compilation is not supported by the current source: `OpenLibraryClient` uses `HttpResponse.BodyHandlers.limiting`, which is unavailable on JDK 21. The Java 21 baseline test suite therefore could not run.
-- Later Phase 7 and Phase 12 records document successful backend checks on Java 25; see the phase-specific results below.
+- The current Java 25 `clean test` run discovered 57 tests: 12 passed, 43 errored while Testcontainers could not find a Docker environment, and two opt-in tests were skipped. The errors were database-container startup failures, not assertion failures.
 
 ### Remaining work
 
-- Final Java 25 test and verification results are recorded after completion of this upgrade run.
-- Docker/Testcontainers availability and hosted GitHub Actions execution remain environment-dependent.
-- Pre-existing working-tree changes were preserved during upgrade branch preparation.
+- Run the full backend suite with Docker/Testcontainers or an isolated native PostgreSQL 17 cluster with pgvector; neither database runtime was available in this environment.
+- Hosted GitHub Actions execution remains environment-dependent.
+- Pre-existing working-tree changes were safely stashed during branch preparation and remain separate from this upgrade branch.
 
 ### Local Java 25 execution
 
