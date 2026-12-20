@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 
 @Component
 final class OpenLibraryProvider implements BookProvider {
-    private static final String FIELDS = "key,title,author_name,author_key,first_publish_year,cover_i,cover_edition_key,"
+    private static final String FIELDS = "key,title,subject,author_name,author_key,first_publish_year,cover_i,cover_edition_key,"
             + "language,edition_count,editions,editions.key,editions.title,editions.isbn,editions.publisher,"
             + "editions.language,editions.publish_date,editions.ia";
     private final OpenLibraryClient client;
@@ -87,7 +87,12 @@ final class OpenLibraryProvider implements BookProvider {
         Integer year = positive(row.path("first_publish_year"));
         return new Work(id, title, authors, year != null && year <= 9999 ? year : null,
                 positive(row.path("cover_i")), positive(row.path("edition_count")),
-                languages(row.path("language")), edition, keys);
+                languages(row.path("language")), edition, keys, subjects(row.path("subject")));
+    }
+
+    private static List<String> subjects(JsonNode field) {
+        return strings(field).stream().filter(s -> s.length() <= 100 && s.chars().noneMatch(Character::isISOControl))
+                .limit(20).toList();
     }
 
     @Override
@@ -132,7 +137,8 @@ final class OpenLibraryProvider implements BookProvider {
             }
         }
         var enriched = new Work(id, work.title(), work.authors(), work.year(), work.coverId(),
-                work.editionCount(), work.languages(), edition, work.authorKeys());
+                work.editionCount(), work.languages(), edition, work.authorKeys(),
+                subjects.isEmpty() ? work.subjects() : subjects);
         return new Details(enriched, description, subjects, partial);
     }
 

@@ -18,10 +18,18 @@ export function SearchBox({
   const term = input.trim()
   const field = params.get('field') || 'all'
   useEffect(() => {
-    if (!active || term.length < 3 || term === query) return
-    const timeout = window.setTimeout(() => setDebounced(term), 750)
+    if (
+      local ||
+      !active ||
+      field === 'isbn' ||
+      /^[0-9 -]+$/.test(term) ||
+      term.length < 3 ||
+      term === query
+    )
+      return
+    const timeout = window.setTimeout(() => setDebounced(term), 400)
     return () => window.clearTimeout(timeout)
-  }, [term, active, query])
+  }, [term, active, query, field, local])
   const suggest =
     !local &&
     active &&

@@ -1,0 +1,80 @@
+[
+  {
+    "question": "How many heron nests did the Rowan expedition count at Alder Marsh?",
+    "gold": 0,
+    "ranked": [
+      0,
+      1
+    ],
+    "cited": [],
+    "outcome": "UNVERIFIED",
+    "answer": "UNVERIFIED",
+    "factPresent": false,
+    "retrievalMs": 92,
+    "totalMs": 10247
+  },
+  {
+    "question": "What boat did the Kite expedition use for its Cedar Lake survey?",
+    "gold": 1,
+    "ranked": [
+      1,
+      0
+    ],
+    "cited": [],
+    "outcome": "UNVERIFIED",
+    "answer": "UNVERIFIED",
+    "factPresent": false,
+    "retrievalMs": 68,
+    "totalMs": 5971
+  },
+  {
+    "question": "How many plum trees did Amber Orchard plant?",
+    "gold": 2,
+    "ranked": [
+      2
+    ],
+    "cited": [],
+    "outcome": "UNVERIFIED",
+    "answer": "UNVERIFIED",
+    "factPresent": false,
+    "retrievalMs": 43,
+    "totalMs": 1575
+  },
+  {
+    "question": "What material covers the dome at the Ember observatory?",
+    "gold": 3,
+    "ranked": [
+      3
+    ],
+    "cited": [],
+    "outcome": "UNVERIFIED",
+    "answer": "UNVERIFIED",
+    "factPresent": false,
+    "retrievalMs": 39,
+    "totalMs": 2732
+  },
+  {
+    "question": "Who composed the music for the opera?",
+    "gold": -1,
+    "ranked": [],
+    "cited": [],
+    "outcome": "INSUFFICIENT",
+    "answer": "INSUFFICIENT",
+    "factPresent": false,
+    "retrievalMs": 37,
+    "totalMs": 56
+  },
+  {
+    "question": "What was the name of the captain of the Kite expedition?",
+    "gold": -1,
+    "ranked": [
+      1
+    ],
+    "cited": [],
+    "outcome": "UNVERIFIED",
+    "answer": "UNVERIFIED",
+    "factPresent": false,
+    "retrievalMs": 39,
+    "totalMs": 7261
+  }
+]

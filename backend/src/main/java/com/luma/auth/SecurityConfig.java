@@ -28,13 +28,16 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain web(HttpSecurity http, AccountService accounts, AuthOptions options, AuthLimits limits)
+    SecurityFilterChain web(HttpSecurity http, AccountService accounts, AuthOptions options, AuthLimits limits,
+                            io.micrometer.core.instrument.MeterRegistry meters,
+                            @org.springframework.beans.factory.annotation.Value("${luma.catalog.requests-per-minute:120}") int max)
             throws Exception {
         http.cors(Customizer.withDefaults())
                 .csrf(Customizer.withDefaults())
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .securityContext(context -> context.securityContextRepository(new RequestAttributeSecurityContextRepository()))
+                .addFilterBefore(new CatalogLimit(meters,max), SecurityContextHolderFilter.class)
                 .addFilterAfter(new ReaderSession(accounts, limits), SecurityContextHolderFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, ex) ->
@@ -51,7 +54,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/verify",
                                 "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasAnyRole("USER", "ADMIN")
                         .anyRequest().denyAll());
 

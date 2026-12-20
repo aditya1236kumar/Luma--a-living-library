@@ -2,7 +2,13 @@
 
 Phase 0 design · 20 December 2026
 
-**Status — proposed target and current implementation.** The [legacy architecture](AUDIT.md#current-architecture) has two independent catalog implementations. Phase 1 introduced React, Spring Boot, readiness checks and pgvector. Phase 2 added [the library interface](docs/design.md). Phase 3 introduced [relational persistence](DATABASE.md). Phase 4 adds [session authentication](docs/authentication.md), account lifecycle, roles, private summaries and reading progress for the bundled catalog. Guest records stay in the browser. Phase 5 delivers [Open Library discovery](docs/discovery.md). Phase 6 adds [personal libraries and reading journals](docs/library.md) with versioned writes and owner checks. Phase 7 implements [private document ingestion](docs/ingestion.md). Semantic retrieval remains proposed.
+**Status — proposed target and current implementation.** The [legacy architecture](AUDIT.md#current-architecture) has two independent catalog implementations. Phase 1 introduced React, Spring Boot, readiness checks and pgvector. Phase 2 added [the library interface](docs/design.md). Phase 3 introduced [relational persistence](DATABASE.md). Phase 4 adds [session authentication](docs/authentication.md), account lifecycle, roles, private summaries and reading progress for the bundled catalog. Guest records stay in the browser. Phase 5 delivers [Open Library discovery](docs/discovery.md). Phase 6 adds [personal libraries and reading journals](docs/library.md) with versioned writes and owner checks. Phase 7 implements [private document ingestion](docs/ingestion.md). Phase 8 implements [document-grounded chat and retrieval](docs/research.md).
+
+Phase 9 adds [content-based recommendations](docs/recommendations.md). Spring owns the saved choices and user-scoped library. React combines those records with public book metadata and calculates the ranked lists and their explanations in memory. No training service or cross-account behavior is required.
+
+Phase 10 adds [reading analytics](docs/analytics.md). A transactional Spring service reads the authenticated reader’s activity. PostgreSQL aggregates counts and merges time ranges. Java handles calendar boundaries and streaks. The React dashboard displays the resulting daily series with Chart.js, accessible tables and a keyboard-operated heatmap.
+
+Phase 11 adds [measured performance and reliability changes](PERFORMANCE.md). Request limits protect catalog access. The API validates sessions with one owner-and-role query and joins library metadata after paging. Durable queue admission uses PostgreSQL transactions. The browser loads route code on demand and scopes library data to the current reader and view.
 
 ## One application with explicit ownership
 
@@ -11,6 +17,7 @@ Ship one React interface and one Spring Boot service organized by business featu
 ```mermaid
 flowchart TB
     Reader[Browser] --> UI["React and TypeScript SPA"]
+    UI --> Rank["Local content ranking and diversity"]
     UI -->|same-origin HTTPS| Edge["API routing"]
     subgraph Service["Java 25 Spring Boot modular monolith"]
         Web["Spring Security, validation and DTOs"]
@@ -24,6 +31,8 @@ flowchart TB
         Web --> Identity
         Web --> Catalog
         Web --> Library
+        Web --> Preferences["Recommendation preferences and dismissals"]
+        Web --> Analytics["Reading analytics and goals"]
         Web --> Docs
         Web --> Research
         Library -->|resolve work| Catalog
@@ -35,6 +44,8 @@ flowchart TB
     Edge --> Web
     Catalog --> OL[Open Library]
     Identity --> DB[(PostgreSQL and pgvector)]
+    Preferences --> DB
+    Analytics --> DB
     Library --> DB
     Catalog --> DB
     Docs --> DB
@@ -101,7 +112,7 @@ Introduce packages when their feature needs them. Keep frontend component tests 
 
 Each document belongs to a single reader. A chunk can have an embedding for each versioned model. PostgreSQL checks the vector length against the model registration. A model change can preserve existing vectors for rollback. Future search should benchmark exact retrieval within the authorized scope before introducing approximate indexes.
 
-**Private ingestion.** PostgreSQL stores checksums, job status, retry times and leases. The asynchronous worker extracts text and records page-aware chunks. Deletion cascades run in the database and a durable queue retries object cleanup. Versioned embeddings, index selection and retrieval remain future work.
+**Private ingestion.** PostgreSQL stores checksums, job status, retry times and leases. The asynchronous worker extracts text and records page-aware chunks. Deletion cascades run in the database and a durable queue retries object cleanup. A second worker indexes READY chunks for the configured embedding space. [The RAG diagram](docs/research.md#architecture) shows the authorization, ranking and attribution boundaries.
 
 Do not save chat history by default. Store only the data required for the feature. Define retention and deletion for document content, backups and provider requests before private uploads launch.
 
@@ -119,7 +130,7 @@ Publish OpenAPI alongside the first routes. Use JSON DTOs, stable error codes, e
 | 4 | `GET /me/library`, `PUT /me/library/{key}`, `DELETE /me/library/{key}` | Page through the current reader's entries, save reading state or remove with version checks. |
 | 7 | `POST /me/documents`, `GET /me/documents`, `GET /me/documents/{id}` | Accept bounded PDF or TXT uploads (202), list and poll. |
 | 7 | `GET /me/documents/{id}/chunks`, `PUT /me/documents/{id}`, `POST /me/documents/{id}/retry`, `DELETE /me/documents/{id}` | Preview, edit metadata, retry a failed job, or revoke access and schedule file cleanup. |
-| Deferred | `POST /research/questions` | Private JSON body with `question` and nonempty `documentIds`. Return `status`, nullable `answer` and `citations`. A citation contains document ID, chunk ID, page range and supporting excerpt. |
+| 8 | `POST /me/research/ask`, `GET /me/research/conversations/{id}` | Stream verified claim events and load the saved turn with its source links. |
 
 **Search semantics.** `returned` always equals the length of `items`. Use a provider total only when valid. Distinguish `exact`, `estimate` and `unknown`, using null for unknown. An empty page beyond the last page can still have a nonzero total. A valid empty result is 200. Keep current default topic selection in the UI. Do not infer a count from page length or replace empty results with fixtures.
 
@@ -129,9 +140,9 @@ Publish OpenAPI alongside the first routes. Use JSON DTOs, stable error codes, e
 
 1. Authenticate, enforce upload quotas, check file signature, parseability and size limits. Store bytes privately. Record the document and job atomically in PostgreSQL and clean up orphaned files on failed registration.
 2. A worker claims a job with a lease. PDFBox extracts text with page boundaries under time and memory limits. Report an explicit failure for unsupported, encrypted or image-only PDFs when text cannot be extracted. Persist extraction status separately from indexing readiness.
-3. Split text into ordered chunks with page references. Embed in bounded batches. On retry, reuse the same document and version keys. Publish `READY` only after all chunks for the active version are available. A failed or partial job cannot appear in retrieval.
+3. Split text into ordered chunks with page references. Embed individual chunks. On retry, reuse the same document and version keys. Publish `INDEXED` after all chunks for the active version are embedded. A failed or partial job cannot appear in retrieval.
 4. Derive the owner from the session. Validate every requested ID before model calls. Filter by owner, requested IDs, ready state and index version in the retrieval query. Keep uploaded text separate from system instructions. Send only necessary evidence to configured providers under the disclosed data policy.
-5. Return `insufficient_evidence`, a null answer and no invented sources when evidence is weak. For an answer, map references back to the retrieved chunks and verify page and excerpt provenance. Reject unsupported references. Evaluate factual support separately, since a valid chunk ID alone cannot prove an answer.
+5. Return INSUFFICIENT or UNVERIFIED with no citations when support is missing. For an answer, map references back to the retrieved chunks and verify page and excerpt provenance. Reject unsupported references. Evaluate factual support separately, since a valid chunk ID alone cannot prove an answer.
 6. On deletion, exclude the document immediately, prevent late worker writes, remove its chunks and jobs, and retry private file cleanup. Test deletion during ingestion as well as after indexing.
 
 ## Migration and deployment strategy

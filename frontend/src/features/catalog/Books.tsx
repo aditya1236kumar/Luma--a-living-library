@@ -1,12 +1,15 @@
 import { labels } from '../reader/library'
 import { useSession } from '../auth/SessionProvider'
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useRef, useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowLeft, Bookmark, BookOpen, CloudOff } from 'lucide-react'
 import { Button, Empty } from '../../components/Primitives'
 import { useReader } from '../reader/ReaderProvider'
-import { ShelfDialog } from '../reader/ShelfDialog'
 import { bookKey, bookPath, useCatalog, type Book } from './catalog'
+
+const ShelfDialog = lazy(() =>
+  import('../reader/ShelfDialog').then((m) => ({ default: m.ShelfDialog })),
+)
 
 export function Catalog({
   children,
@@ -69,6 +72,8 @@ export function Cover({ book }: { book: Book }) {
           height="450"
           src={source}
           loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           referrerPolicy="no-referrer"
           onError={() => setMissing(true)}
         />
@@ -97,7 +102,11 @@ export function SaveBook({ book, compact = false }: { book: Book; compact?: bool
         <Bookmark size={compact ? 19 : 18} fill={saved ? 'currentColor' : 'none'} />
         {!compact && label}
       </button>
-      {open === owner && <ShelfDialog book={book} close={() => setOpen(undefined)} />}
+      {open === owner && (
+        <Suspense fallback={<span role="status">Opening…</span>}>
+          <ShelfDialog book={book} close={() => setOpen(undefined)} />
+        </Suspense>
+      )}
     </>
   )
 }

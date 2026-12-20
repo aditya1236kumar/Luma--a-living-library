@@ -67,6 +67,14 @@ class DocumentIngestionTest extends DatabaseTestSupport {
     }
 
     @Test
+    void perReaderQueueCapacityReleasesOnProcessing() {
+        for (int i=0; i<8; i++) upload("Pending fixture "+i);
+        assertThatThrownBy(() -> upload("More work")).hasMessageContaining("pending documents");
+        pipeline.processNext();
+        assertThat(upload("More work").status()).isEqualTo("PENDING");
+    }
+
+    @Test
     void validationRejectsMismatchesUnsafeNamesInvalidTextAndOversize() {
         for (var file : List.of(txt("../x.txt","hello"),txt("x.txt",""),txt("x.txt","a\0b"),
                 txt("x.pdf","not a PDF"),txt("x.txt","%PDF-1.7"),txt("x.exe","text"),

@@ -1,0 +1,815 @@
+diff --git a/frontend/src/main.tsx b/frontend/src/main.tsx
+index 66d7f79..fbcafeb 100644
+--- a/frontend/src/main.tsx
++++ b/frontend/src/main.tsx
+@@ -1,30 +1,52 @@
+-import { StrictMode } from 'react'
++import { StrictMode, lazy } from 'react'
+ import { createRoot } from 'react-dom/client'
+ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+ import { LibraryLayout } from './layouts/LibraryLayout'
+ import { ReaderProvider } from './features/reader/ReaderProvider'
+ import { HomePage } from './pages/HomePage'
+-import { CuratedPage } from './pages/CuratedPage'
+-import { WorkPage } from './pages/WorkPage'
+-import { ExplorePage, BookPage } from './pages/CatalogPages'
+-import { DashboardPage, LibraryPage } from './pages/ReadingPages'
+-import { AskPage } from './pages/WorkspacePages'
+-import { DocumentsPage } from './pages/DocumentsPage'
+-import { RecommendationsPage } from './pages/RecommendationsPage'
+ import { SessionProvider, ProtectedRoute } from './features/auth/SessionProvider'
+ import { consumeFragment } from './features/auth/client'
+-import { GuestPage, AuthPage, ProfilePage, SettingsPage } from './pages/AccountPages'
+ import './styles.css'
+ 
++const CuratedPage = lazy(() =>
++  import('./pages/CuratedPage').then((m) => ({ default: m.CuratedPage })),
++)
++const WorkPage = lazy(() => import('./pages/WorkPage').then((m) => ({ default: m.WorkPage })))
++const ExplorePage = lazy(() =>
++  import('./pages/CatalogPages').then((m) => ({ default: m.ExplorePage })),
++)
++const BookPage = lazy(() => import('./pages/CatalogPages').then((m) => ({ default: m.BookPage })))
++const DashboardPage = lazy(() =>
++  import('./pages/ReadingPages').then((m) => ({ default: m.DashboardPage })),
++)
++const LibraryPage = lazy(() =>
++  import('./pages/ReadingPages').then((m) => ({ default: m.LibraryPage })),
++)
++const AskPage = lazy(() => import('./pages/WorkspacePages').then((m) => ({ default: m.AskPage })))
++const DocumentsPage = lazy(() =>
++  import('./pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
++)
++const RecommendationsPage = lazy(() =>
++  import('./pages/RecommendationsPage').then((m) => ({ default: m.RecommendationsPage })),
++)
++const GuestPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.GuestPage })))
++const AuthPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.AuthPage })))
++const ProfilePage = lazy(() =>
++  import('./pages/AccountPages').then((m) => ({ default: m.ProfilePage })),
++)
++const SettingsPage = lazy(() =>
++  import('./pages/AccountPages').then((m) => ({ default: m.SettingsPage })),
++)
++
+ const linkToken = consumeFragment(window.location, window.history)
+ const queryClient = new QueryClient()
+ createRoot(document.getElementById('root')!).render(
+   <StrictMode>
+     <QueryClientProvider client={queryClient}>
+       <SessionProvider>
+-        <ReaderProvider>
+-          <BrowserRouter>
++        <BrowserRouter>
++          <ReaderProvider>
+             <Routes>
+               <Route element={<LibraryLayout />}>
+                 <Route index element={<HomePage />} />
+@@ -68,8 +90,8 @@ createRoot(document.getElementById('root')!).render(
+                 />
+               </Route>
+             </Routes>
+-          </BrowserRouter>
+-        </ReaderProvider>
++          </ReaderProvider>
++        </BrowserRouter>
+       </SessionProvider>
+     </QueryClientProvider>
+   </StrictMode>,
+diff --git a/frontend/src/layouts/LibraryLayout.tsx b/frontend/src/layouts/LibraryLayout.tsx
+index 8112218..f25e699 100644
+--- a/frontend/src/layouts/LibraryLayout.tsx
++++ b/frontend/src/layouts/LibraryLayout.tsx
+@@ -1,4 +1,5 @@
+-import { useEffect, useRef, useState } from 'react'
++import { RouteBoundary } from '../components/RouteBoundary'
++import { Suspense, useEffect, useRef, useState } from 'react'
+ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+ import {
+   ChartNoAxesColumn,
+@@ -146,7 +147,17 @@ export function LibraryLayout() {
+       <Header />
+       <main ref={main} tabIndex={-1} id="main">
+         <div key={pathname + (user?.id ?? 'guest')} className="route">
+-          <Outlet />
++          <RouteBoundary>
++            <Suspense
++              fallback={
++                <p className="wrap page" role="status">
++                  Loading page…
++                </p>
++              }
++            >
++              <Outlet />
++            </Suspense>
++          </RouteBoundary>
+         </div>
+       </main>
+       <footer>
+diff --git a/frontend/src/pages/HomePage.tsx b/frontend/src/pages/HomePage.tsx
+index a5dd6a0..68f9f18 100644
+--- a/frontend/src/pages/HomePage.tsx
++++ b/frontend/src/pages/HomePage.tsx
+@@ -1,9 +1,15 @@
++import { preload } from 'react-dom'
++import { useReader } from '../features/reader/ReaderProvider'
++import day from '../assets/reading-valley.webp'
++import night from '../assets/moonlit-valley.webp'
+ import { Link } from 'react-router-dom'
+ import { ArrowUpRight } from 'lucide-react'
+ import { Catalog, Shelf } from '../features/catalog/Books'
+ import { SearchBox } from '../features/catalog/SearchBox'
+ 
+ export function HomePage() {
++  const { reader } = useReader()
++  preload(reader.theme === 'dark' ? night : day, { as: 'image', fetchPriority: 'high' })
+   return (
+     <>
+       <section className="hero">
+diff --git a/frontend/src/pages/ReadingPages.tsx b/frontend/src/pages/ReadingPages.tsx
+index 40f1c0b..70a9983 100644
+--- a/frontend/src/pages/ReadingPages.tsx
++++ b/frontend/src/pages/ReadingPages.tsx
+@@ -99,7 +99,12 @@ export function DashboardPage() {
+                 <section className="section">
+                   <h2>In progress</h2>
+                   <p>Use the bookmark to update your progress.</p>
+-                  <BookGrid books={reading} progress />
++                  <BookGrid books={reading.slice(0, 12)} progress />
++                  {reading.length > 12 && (
++                    <Link className="text-link" to="/library?shelf=Reading">
++                      View all {reading.length} in progress
++                    </Link>
++                  )}
+                 </section>
+               ) : (
+                 <Empty icon={BookOpen} title="What are you reading?">
+diff --git a/frontend/src/features/ai/research.ts b/frontend/src/features/ai/research.ts
+index dbf7341..efc4c5f 100644
+--- a/frontend/src/features/ai/research.ts
++++ b/frontend/src/features/ai/research.ts
+@@ -81,7 +81,7 @@ export async function ask(data: Request, append: (delta: string) => void, signal
+   const response = await fetch('/api/v1' + base + '/ask', {
+     method: 'POST',
+     credentials: 'same-origin',
+-    signal,
++    signal: AbortSignal.any([signal, AbortSignal.timeout(615000)]),
+     cache: 'no-store',
+     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+     body: JSON.stringify(data),
+diff --git a/frontend/src/features/auth/client.ts b/frontend/src/features/auth/client.ts
+index e7e28ea..e5a4133 100644
+--- a/frontend/src/features/auth/client.ts
++++ b/frontend/src/features/auth/client.ts
+@@ -11,6 +11,8 @@ export class ApiError extends Error {
+ }
+ 
+ export function messageFor(error: unknown) {
++  if (error instanceof DOMException && error.name === 'TimeoutError')
++    return 'The request timed out. Refresh to check for saved changes.'
+   return error instanceof ApiError ? error.message : 'Unable to reach Luma. Please try again.'
+ }
+ 
+@@ -39,7 +41,9 @@ export async function api<T = void>(
+   const response = await fetch('/api/v1' + path, {
+     method,
+     headers,
+-    signal,
++    signal: signal
++      ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
++      : AbortSignal.timeout(30000),
+     credentials: 'same-origin',
+     cache: 'no-store',
+     body: body === undefined ? undefined : JSON.stringify(body),
+diff --git a/frontend/src/features/catalog/Books.tsx b/frontend/src/features/catalog/Books.tsx
+index 0e5a922..dc4043e 100644
+--- a/frontend/src/features/catalog/Books.tsx
++++ b/frontend/src/features/catalog/Books.tsx
+@@ -1,13 +1,16 @@
+ import { labels } from '../reader/library'
+ import { useSession } from '../auth/SessionProvider'
+-import { useState, useRef, useEffect, type ReactNode } from 'react'
++import { lazy, Suspense, useState, useRef, useEffect, type ReactNode } from 'react'
+ import { Link } from 'react-router-dom'
+ import { ArrowRight, ArrowLeft, Bookmark, BookOpen, CloudOff } from 'lucide-react'
+ import { Button, Empty } from '../../components/Primitives'
+ import { useReader } from '../reader/ReaderProvider'
+-import { ShelfDialog } from '../reader/ShelfDialog'
+ import { bookKey, bookPath, useCatalog, type Book } from './catalog'
+ 
++const ShelfDialog = lazy(() =>
++  import('../reader/ShelfDialog').then((m) => ({ default: m.ShelfDialog })),
++)
++
+ export function Catalog({
+   children,
+   library = false,
+@@ -69,6 +72,8 @@ export function Cover({ book }: { book: Book }) {
+           height="450"
+           src={source}
+           loading="lazy"
++          decoding="async"
++          fetchPriority="low"
+           referrerPolicy="no-referrer"
+           onError={() => setMissing(true)}
+         />
+@@ -97,7 +102,11 @@ export function SaveBook({ book, compact = false }: { book: Book; compact?: bool
+         <Bookmark size={compact ? 19 : 18} fill={saved ? 'currentColor' : 'none'} />
+         {!compact && label}
+       </button>
+-      {open === owner && <ShelfDialog book={book} close={() => setOpen(undefined)} />}
++      {open === owner && (
++        <Suspense fallback={<span role="status">Opening…</span>}>
++          <ShelfDialog book={book} close={() => setOpen(undefined)} />
++        </Suspense>
++      )}
+     </>
+   )
+ }
+diff --git a/frontend/src/features/catalog/discovery.test.ts b/frontend/src/features/catalog/discovery.test.ts
+index fbe4ac2..beb3df9 100644
+--- a/frontend/src/features/catalog/discovery.test.ts
++++ b/frontend/src/features/catalog/discovery.test.ts
+@@ -23,7 +23,8 @@ it('passes the cancellation signal and never substitutes curated books for failu
+   const request = vi.fn().mockResolvedValue(Response.json({ detail: 'Timeout' }, { status: 504 }))
+   vi.stubGlobal('fetch', request)
+   await expect(discover('books?q=a', controller.signal)).rejects.toThrow('Timeout')
+-  expect(request.mock.calls[0][1].signal).toBe(controller.signal)
++  controller.abort()
++  expect(request.mock.calls[0][1].signal.aborted).toBe(true)
+ })
+ it('separates editions, filters and external reading links from untrusted input', () => {
+   expect(readingUrl('../elsewhere')).toBeNull()
+diff --git a/frontend/src/features/catalog/discovery.ts b/frontend/src/features/catalog/discovery.ts
+index 9ac6a5f..7e82d89 100644
+--- a/frontend/src/features/catalog/discovery.ts
++++ b/frontend/src/features/catalog/discovery.ts
+@@ -72,7 +72,10 @@ export function searchParams(params: URLSearchParams) {
+ }
+ export class DiscoveryError extends Error {}
+ export async function discover<T>(path: string, signal: AbortSignal): Promise<ResponseData<T>> {
+-  const response = await fetch('/api/v1/' + path, { signal, credentials: 'omit' })
++  const response = await fetch('/api/v1/' + path, {
++    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
++    credentials: 'omit',
++  })
+   const json = await response.json().catch(() => null)
+   if (!response.ok)
+     throw new DiscoveryError(
+diff --git a/frontend/src/features/catalog/SearchBox.tsx b/frontend/src/features/catalog/SearchBox.tsx
+index d3ca762..78c4444 100644
+--- a/frontend/src/features/catalog/SearchBox.tsx
++++ b/frontend/src/features/catalog/SearchBox.tsx
+@@ -18,10 +18,18 @@ export function SearchBox({
+   const term = input.trim()
+   const field = params.get('field') || 'all'
+   useEffect(() => {
+-    if (!active || term.length < 3 || term === query) return
+-    const timeout = window.setTimeout(() => setDebounced(term), 750)
++    if (
++      local ||
++      !active ||
++      field === 'isbn' ||
++      /^[0-9 -]+$/.test(term) ||
++      term.length < 3 ||
++      term === query
++    )
++      return
++    const timeout = window.setTimeout(() => setDebounced(term), 400)
+     return () => window.clearTimeout(timeout)
+-  }, [term, active, query])
++  }, [term, active, query, field, local])
+   const suggest =
+     !local &&
+     active &&
+diff --git a/frontend/src/features/reader/LibraryBoard.tsx b/frontend/src/features/reader/LibraryBoard.tsx
+index 3008c57..9d79759 100644
+--- a/frontend/src/features/reader/LibraryBoard.tsx
++++ b/frontend/src/features/reader/LibraryBoard.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from 'react'
++import { useDeferredValue, useMemo, useState } from 'react'
+ import { useQueryClient } from '@tanstack/react-query'
+ import { Link, useSearchParams } from 'react-router-dom'
+ import { Library, LayoutGrid, List, SlidersHorizontal, Heart } from 'lucide-react'
+@@ -46,14 +46,24 @@ export function LibraryBoard({ books }: { books: Book[] }) {
+       item.shelfIds?.includes(id)
+     )
+   }
++  const term = useDeferredValue(query.trim().toLowerCase())
++  const searchable = useMemo(
++    () =>
++      new Map(
++        books.map((b) => [
++          bookKey(b),
++          [b.title, b.author, b.isbn, ...(reader.books[bookKey(b)]?.tags ?? [])]
++            .join(' ')
++            .toLowerCase(),
++        ]),
++      ),
++    [books, reader.books],
++  )
+   const results = saved.filter(
+     (b) =>
+       matches(b, active.id) &&
+       (!tag || entry(b).tags?.some((t) => t.toLowerCase() === tag)) &&
+-      [b.title, b.author, b.isbn, ...(entry(b).tags ?? [])]
+-        .join(' ')
+-        .toLowerCase()
+-        .includes(query.trim().toLowerCase()),
++      (!term || searchable.get(bookKey(b))?.includes(term)),
+   )
+   const page = Math.min(
+     Math.max(0, Number.parseInt(params.get('page') ?? '0') || 0),
+diff --git a/frontend/src/features/reader/ReaderProvider.tsx b/frontend/src/features/reader/ReaderProvider.tsx
+index 99b4c14..9b38f54 100644
+--- a/frontend/src/features/reader/ReaderProvider.tsx
++++ b/frontend/src/features/reader/ReaderProvider.tsx
+@@ -1,4 +1,6 @@
+-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
++import { useLocation } from 'react-router-dom'
++import { libraryScope, loadLibrary } from './pagination'
++import { useMemo, createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+ import { libraryError, optimistic, payload, statuses, type Row } from './library'
+ import { useQuery, useQueryClient } from '@tanstack/react-query'
+ import { useSession } from '../auth/SessionProvider'
+@@ -26,59 +28,62 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
+   const { user, pending } = useSession()
+   const [guest, setGuest] = useState(readLocal)
+   const client = useQueryClient()
+-  const queryKey = ['private', user?.id, 'library']
++  const { pathname } = useLocation()
++  const scope = libraryScope(pathname)
++  const editionsOnly = scope === 'editions'
++  const needsLibrary = scope !== 'none'
++  const queryKey = ['private', user?.id, 'library', editionsOnly]
+   const library = useQuery({
+     queryKey,
+-    enabled: !!user,
++    enabled: !!user && needsLibrary,
+     retry: false,
+     gcTime: 0,
+-    queryFn: async ({ signal }) => {
+-      const rows: Row[] = []
+-      for (let page = 0; ; page++) {
+-        const slice = await api<Row[]>('/me/library?page=' + page, 'GET', undefined, signal)
+-        rows.push(...slice)
+-        if (slice.length < 100) return rows
+-      }
+-    },
++    queryFn: ({ signal }) =>
++      loadLibrary(editionsOnly, (url) => api<Row[]>(url, 'GET', undefined, signal)),
+   })
+-  const books: Reader['books'] = {}
+-  if (user && !library.isError)
+-    for (const row of library.data ?? []) {
+-      const {
+-        workId,
+-        title,
+-        author,
+-        authors,
+-        subjects,
+-        year,
+-        coverId,
+-        isbn,
+-        status,
+-        percent,
+-        ...details
+-      } = row
+-      const entry: Entry = {
+-        ...details,
+-        shelf: shelves[statuses.indexOf(status)],
+-        progress: percent,
+-      }
+-      if (workId || isbn) {
+-        entry.snapshot = {
+-          workId: workId || undefined,
+-          isbn: isbn ?? '',
+-          author: author || 'Unknown author',
++  const books = useMemo(() => {
++    const books: Reader['books'] = {}
++    if (user && !library.isError)
++      for (const row of library.data ?? []) {
++        const {
++          cursor,
++          workId,
++          title,
++          author,
+           authors,
+           subjects,
+           year,
+-          title,
+           coverId,
+-          genre: '',
+-          summary: '',
++          isbn,
++          status,
++          percent,
++          ...details
++        } = row
++        void cursor
++        const entry: Entry = {
++          ...details,
++          shelf: shelves[statuses.indexOf(status)],
++          progress: percent,
++        }
++        if (workId || isbn) {
++          entry.snapshot = {
++            workId: workId || undefined,
++            isbn: isbn ?? '',
++            author: author || 'Unknown author',
++            authors,
++            subjects,
++            year,
++            title,
++            coverId,
++            genre: '',
++            summary: '',
++          }
++          books[workId || isbn!] = entry
++          if (workId && isbn) books[isbn] = { ...entry, snapshot: undefined }
+         }
+-        books[workId || isbn!] = entry
+-        if (workId && isbn) books[isbn] = { ...entry, snapshot: undefined }
+       }
+-    }
++    return books
++  }, [user, library.data, library.isError])
+   const reader = user ? { ...guest, name: user.displayName, books } : guest
+   async function save(isbn: string, entry: Entry | null, observedVersion?: number) {
+     const message = entry ? 'Reading details saved' : 'Removed from your library'
+@@ -155,7 +160,7 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
+         reader,
+         update,
+         save,
+-        libraryPending: pending || (!!user && library.isPending),
++        libraryPending: pending || (!!user && needsLibrary && library.isPending),
+         libraryFailed: !!user && library.isError,
+       }}
+     >
+diff --git a/backend/src/main/resources/application.yml b/backend/src/main/resources/application.yml
+index a7405f2..79575ee 100644
+--- a/backend/src/main/resources/application.yml
++++ b/backend/src/main/resources/application.yml
+@@ -30,6 +30,15 @@ spring:
+     password: ${DB_PASSWORD}
+     hikari:
+       connection-timeout: 3000
++      validation-timeout: 1500
++      maximum-pool-size: ${DB_POOL_MAX:10}
++      minimum-idle: ${DB_POOL_IDLE:2}
++      data-source-properties:
++        connectTimeout: 3
++        socketTimeout: 60
++  jdbc:
++    template:
++      query-timeout: ${DB_QUERY_TIMEOUT:15s}
+   jpa:
+     open-in-view: false
+     hibernate:
+@@ -38,6 +47,12 @@ spring:
+     clean-disabled: true
+ 
+ server:
++  tomcat:
++    connection-timeout: 10s
++    keep-alive-timeout: 15s
++    threads:
++      max: ${HTTP_THREADS:64}
++    accept-count: 64
+   servlet:
+     session:
+       timeout: 30m
+@@ -54,7 +69,7 @@ management:
+   endpoints:
+     web:
+       exposure:
+-        include: health
++        include: health,metrics
+   endpoint:
+     health:
+       show-details: never
+diff --git a/backend/src/main/java/com/luma/ai/ResearchIndex.java b/backend/src/main/java/com/luma/ai/ResearchIndex.java
+index 0454768..538de47 100644
+--- a/backend/src/main/java/com/luma/ai/ResearchIndex.java
++++ b/backend/src/main/java/com/luma/ai/ResearchIndex.java
+@@ -58,24 +58,31 @@ class ResearchIndex {
+                 r.getInt(4),r.getInt(5)),model,model,owner);
+     }
+ 
+-    void retry(UUID owner, UUID doc) {
++    @org.springframework.transaction.annotation.Transactional
++    public void retry(UUID owner, UUID doc) {
++        UUID active = model();
++        if (com.luma.common.WorkCapacity.indexSlots(sql,active)==0) throw com.luma.common.WorkCapacity.full();
+         int n=sql.update("""
+                 UPDATE research_jobs j SET state='QUEUED',attempts=0,available_at=now(),lease=NULL
+                 FROM documents d WHERE j.document_id=d.id AND j.model_id=? AND d.id=? AND d.user_id=?
+                     AND j.state='FAILED'
+-                """,model(),doc,owner);
++                """,active,doc,owner);
+         if(n!=1) throw new AccountProblem(HttpStatus.NOT_FOUND,"No failed index found.");
+     }
+ 
+     void tick() {
+         UUID model = model();
+-        sql.update("""
++        tx.executeWithoutResult(status -> {
++            int slots = com.luma.common.WorkCapacity.indexSlots(sql,model);
++            if (slots == 0) return;
++            sql.update("""
+                 INSERT INTO research_jobs(document_id,model_id)
+                 SELECT d.id,? FROM documents d WHERE d.status='READY'
+                    AND EXISTS (SELECT 1 FROM document_chunks WHERE document_id=d.id)
+                    AND NOT EXISTS (SELECT 1 FROM research_jobs WHERE document_id=d.id AND model_id=?)
+-                LIMIT 100 ON CONFLICT DO NOTHING
+-                """,model,model);
++                ORDER BY d.created_at,d.id LIMIT ? ON CONFLICT DO NOTHING
++                """,model,model,Math.min(100,slots));
++        });
+         var jobs = sql.query("""
+                 UPDATE research_jobs j SET state='INDEXING',lease=gen_random_uuid(),
+                     available_at=now()+interval '6 minutes',attempts=j.attempts+1
+diff --git a/backend/src/main/java/com/luma/ai/ResearchService.java b/backend/src/main/java/com/luma/ai/ResearchService.java
+index eef7407..216ad9d 100644
+--- a/backend/src/main/java/com/luma/ai/ResearchService.java
++++ b/backend/src/main/java/com/luma/ai/ResearchService.java
+@@ -48,7 +48,27 @@ class ResearchService {
+         this.ledger=ledger;
+     }
+ 
++    // Do not cache prompts, responses or private embeddings across authorization checks.
++    private final Set<UUID> activeReaders = java.util.concurrent.ConcurrentHashMap.newKeySet();
++    private final java.util.concurrent.Semaphore capacity = new java.util.concurrent.Semaphore(4);
++
+     Result ask(UUID owner, Question input, Consumer<String> emit) {
++        if (!activeReaders.add(owner)) {
++            throw new AccountProblem(HttpStatus.TOO_MANY_REQUESTS,"A question is already running. Please wait.");
++        }
++        try {
++            if (!capacity.tryAcquire()) throw new AccountProblem(HttpStatus.SERVICE_UNAVAILABLE,"Research is busy. Try again later.");
++            try {
++                return answer(owner,input,emit);
++            } finally {
++                capacity.release();
++            }
++        } finally {
++            activeReaders.remove(owner);
++        }
++    }
++
++    private Result answer(UUID owner, Question input, Consumer<String> emit) {
+         long start=System.nanoTime();
+         var docs=input.documents();
+         if (new HashSet<>(docs).size()!=docs.size() || input.task()==Task.COMPARE && docs.size()<2
+diff --git a/backend/src/main/java/com/luma/auth/AccountService.java b/backend/src/main/java/com/luma/auth/AccountService.java
+index ddd3380..49a5e47 100644
+--- a/backend/src/main/java/com/luma/auth/AccountService.java
++++ b/backend/src/main/java/com/luma/auth/AccountService.java
+@@ -53,12 +53,17 @@ public class AccountService {
+         return roles.findAllByOrderByNameAsc().stream().map(Role::getName).toList();
+     }
+ 
+-    @Transactional(readOnly = true)
+     public Profile current(Identity identity) {
+         if (identity.login().plusSeconds(43200).isBefore(Instant.now())) return null;
+-        return users.findById(identity.id())
+-                .filter(u -> u.getSessionEpoch() == identity.epoch())
+-                .map(this::profile).orElse(null);
++        // One consistent read on every request. Role and epoch changes take effect immediately.
++        return sql.query("""
++                SELECT u.id,u.email,u.display_name,ARRAY(
++                    SELECT r.name FROM user_roles g JOIN roles r ON r.id=g.role_id
++                    WHERE g.user_id=u.id ORDER BY r.name)
++                FROM users u WHERE u.id=? AND u.session_epoch=?
++                """, (rs,i) -> new Profile(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),
++                List.of((String[])rs.getArray(4).getArray())),identity.id(),identity.epoch())
++                .stream().findFirst().orElse(null);
+     }
+ 
+     private Profile profile(User user) {
+diff --git a/backend/src/main/java/com/luma/auth/ReaderSession.java b/backend/src/main/java/com/luma/auth/ReaderSession.java
+index 0cf031c..c98ee99 100644
+--- a/backend/src/main/java/com/luma/auth/ReaderSession.java
++++ b/backend/src/main/java/com/luma/auth/ReaderSession.java
+@@ -46,7 +46,8 @@ final class ReaderSession extends OncePerRequestFilter {
+         }
+         var session = request.getSession(false);
+         if (session != null && session.getAttribute(KEY) instanceof AccountService.Identity id
+-                && path.startsWith("/api/v1/") && !path.equals("/api/v1/health")) {
++                && (path.startsWith("/api/v1/") || path.startsWith("/actuator/metrics"))
++                && !path.equals("/api/v1/health")) {
+             var profile = accounts.current(id);
+             if (profile == null) {
+                 end(request);
+diff --git a/backend/src/main/java/com/luma/auth/SecurityConfig.java b/backend/src/main/java/com/luma/auth/SecurityConfig.java
+index 65ba9ef..c30c7b8 100644
+--- a/backend/src/main/java/com/luma/auth/SecurityConfig.java
++++ b/backend/src/main/java/com/luma/auth/SecurityConfig.java
+@@ -28,13 +28,16 @@ class SecurityConfig {
+     }
+ 
+     @Bean
+-    SecurityFilterChain web(HttpSecurity http, AccountService accounts, AuthOptions options, AuthLimits limits)
++    SecurityFilterChain web(HttpSecurity http, AccountService accounts, AuthOptions options, AuthLimits limits,
++                            io.micrometer.core.instrument.MeterRegistry meters,
++                            @org.springframework.beans.factory.annotation.Value("${luma.catalog.requests-per-minute:120}") int max)
+             throws Exception {
+         http.cors(Customizer.withDefaults())
+                 .csrf(Customizer.withDefaults())
+                 .requestCache(cache -> cache.disable())
+                 .logout(logout -> logout.disable())
+                 .securityContext(context -> context.securityContextRepository(new RequestAttributeSecurityContextRepository()))
++                .addFilterBefore(new CatalogLimit(meters,max), SecurityContextHolderFilter.class)
+                 .addFilterAfter(new ReaderSession(accounts, limits), SecurityContextHolderFilter.class)
+                 .exceptionHandling(errors -> errors
+                         .authenticationEntryPoint((req, res, ex) ->
+@@ -51,7 +54,7 @@ class SecurityConfig {
+                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/verify",
+                                 "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/forgot",
+                                 "/api/v1/auth/reset").permitAll()
+-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
++                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/api/v1/admin/**").hasRole("ADMIN")
+                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasAnyRole("USER", "ADMIN")
+                         .anyRequest().denyAll());
+ 
+diff --git a/backend/src/main/java/com/luma/common/ApiExceptionHandler.java b/backend/src/main/java/com/luma/common/ApiExceptionHandler.java
+index 9db8a61..523dd7d 100644
+--- a/backend/src/main/java/com/luma/common/ApiExceptionHandler.java
++++ b/backend/src/main/java/com/luma/common/ApiExceptionHandler.java
+@@ -48,6 +48,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+         return handleExceptionInternal(ex, null, new HttpHeaders(), HttpStatus.CONFLICT, request);
+     }
+ 
++    @ExceptionHandler({org.springframework.dao.QueryTimeoutException.class,
++            org.springframework.jdbc.CannotGetJdbcConnectionException.class,
++            org.springframework.transaction.CannotCreateTransactionException.class})
++    public ResponseEntity<Object> temporarilyUnavailable(Exception ex, WebRequest request) {
++        var headers = new HttpHeaders();
++        headers.set("Retry-After","3");
++        return handleExceptionInternal(ex, null, headers, HttpStatus.SERVICE_UNAVAILABLE, request);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<Object> unexpected(Exception ex, WebRequest request) {
+         return handleExceptionInternal(ex, null, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
+diff --git a/backend/src/main/java/com/luma/documents/DocumentService.java b/backend/src/main/java/com/luma/documents/DocumentService.java
+index 5b66dee..b99c8a1 100644
+--- a/backend/src/main/java/com/luma/documents/DocumentService.java
++++ b/backend/src/main/java/com/luma/documents/DocumentService.java
+@@ -78,7 +78,9 @@ class DocumentService {
+     public View upload(UUID user, MultipartFile file, Document.RightsBasis rights, String folder) {
+         var upload = UploadValidation.validate(file, settings.maxBytes());
+         UUID key = UUID.randomUUID();
+-        UUID id = sql.query("""
++        UUID id = tx.execute(reservation -> {
++            com.luma.common.WorkCapacity.document(sql,user);
++            return sql.query("""
+                 INSERT INTO documents(user_id,display_name,format,size_bytes,storage_key,checksum,
+                     rights_basis,folder,status,available_at)
+                 VALUES (?,?,?,?,?,?,?,?,'UPLOADING',now()+interval '5 minutes')
+@@ -86,6 +88,7 @@ class DocumentService {
+                 """, (rs,i) -> rs.getObject(1, UUID.class), user, upload.name(), upload.format(),
+                 upload.bytes().length, key.toString(), upload.checksum(), rights.name(), folder(folder))
+                 .stream().findFirst().orElseThrow(() -> conflict("This file is already in your documents."));
++        });
+         try {
+             return tx.execute(status -> {
+                 // Serialize file creation with account deletion and the abandoned upload sweeper.
+@@ -117,6 +120,7 @@ class DocumentService {
+ 
+     @Transactional
+     public View retry(UUID user, UUID id, long version) {
++        com.luma.common.WorkCapacity.document(sql,user);
+         int changed = sql.update("""
+                 UPDATE documents SET status='PENDING',lease=NULL,available_at=now(),attempts=0,failure_code=NULL
+                 WHERE id=? AND user_id=? AND version=? AND status='FAILED' AND failure_code='PROCESSING_ERROR'
+diff --git a/backend/src/main/java/com/luma/library/LibraryService.java b/backend/src/main/java/com/luma/library/LibraryService.java
+index 2a63c25..e3a09d6 100644
+--- a/backend/src/main/java/com/luma/library/LibraryService.java
++++ b/backend/src/main/java/com/luma/library/LibraryService.java
+@@ -37,13 +37,30 @@ class LibraryService {
+     record Entry(String isbn, String status, int percent, long version, String workId, String title,
+                  String author, Integer year, Integer coverId, boolean favorite, Integer currentPage,
+                  Integer totalPages, LocalDate startedOn, LocalDate completedOn, Integer rating,
+-                 String review, UUID[] shelfIds, String[] tags, String[] authors, String[] subjects) {}
++                 String review, UUID[] shelfIds, String[] tags, String[] authors, String[] subjects, UUID cursor) {}
+ 
+     @Transactional(readOnly = true)
+     public List<Entry> entries(UUID user, int page, int size, String q, ReadingProgress.Status status,
+-                               UUID shelf, String tag, boolean favorites) {
++                               UUID shelf, String tag, boolean favorites, UUID after, boolean editionsOnly) {
+         String state = status == null ? "" : status.name();
+         return sql.query("""
++                WITH selected AS MATERIALIZED (
++                SELECT p.* FROM reading_progress p
++                WHERE p.user_id=? AND (?='' OR p.status=?) AND (NOT ? OR p.favorite)
++                  AND (?::uuid IS NULL OR EXISTS (SELECT 1 FROM bookshelf_items i JOIN bookshelves s
++                       ON i.bookshelf_id=s.id WHERE s.user_id=p.user_id AND s.id=? AND i.book_id=p.book_id))
++                  AND (?='' OR EXISTS (SELECT 1 FROM reading_tags t
++                       WHERE t.progress_id=p.id AND lower(t.label)=lower(?)))
++                  AND (?::uuid IS NULL OR p.id>?)
++                  AND (NOT ? OR EXISTS (SELECT FROM book_editions WHERE book_id=p.book_id))
++                  AND (?='' OR EXISTS (
++                      SELECT FROM books b WHERE b.id=p.book_id AND
++                      strpos(lower(concat_ws(' ',b.title,
++                        (SELECT string_agg(a.name, ', ' ORDER BY ba.credit_order)
++                         FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id),
++                        (SELECT min(isbn) FROM book_editions WHERE book_id=b.id))),lower(?))>0))
++                ORDER BY p.id LIMIT ? OFFSET ?
++                )
+                 SELECT e.isbn,p.status,p.percent,p.version,b.external_id,b.title,credits.names,
+                        b.first_published_year,b.cover_id,p.favorite,p.current_page,p.total_pages,
+                        p.started_on,p.completed_on,r.stars,v.body,
+@@ -53,20 +70,14 @@ class LibraryService {
+                        ARRAY(SELECT a.name FROM book_authors ba JOIN authors a ON a.id=ba.author_id
+                              WHERE ba.book_id=b.id ORDER BY ba.credit_order),
+                        ARRAY(SELECT c.name FROM book_categories bc JOIN categories c ON c.id=bc.category_id
+-                             WHERE bc.book_id=b.id ORDER BY c.name)
+-                FROM reading_progress p JOIN books b ON b.id=p.book_id
++                             WHERE bc.book_id=b.id ORDER BY c.name),p.id
++                FROM selected p JOIN books b ON b.id=p.book_id
+                 LEFT JOIN LATERAL (SELECT isbn FROM book_editions WHERE book_id=b.id ORDER BY isbn LIMIT 1) e ON true
+                 LEFT JOIN LATERAL (SELECT string_agg(a.name, ', ' ORDER BY ba.credit_order) AS names
+                       FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id) credits ON true
+                 LEFT JOIN ratings r ON r.book_id=p.book_id AND r.user_id=p.user_id
+                 LEFT JOIN reviews v ON v.book_id=p.book_id AND v.user_id=p.user_id
+-                WHERE p.user_id=? AND (?='' OR p.status=?) AND (NOT ? OR p.favorite)
+-                  AND (?::uuid IS NULL OR EXISTS (SELECT 1 FROM bookshelf_items i JOIN bookshelves s
+-                       ON i.bookshelf_id=s.id WHERE s.user_id=p.user_id AND s.id=? AND i.book_id=p.book_id))
+-                  AND (?='' OR EXISTS (SELECT 1 FROM reading_tags t
+-                       WHERE t.progress_id=p.id AND lower(t.label)=lower(?)))
+-                  AND strpos(lower(concat_ws(' ',b.title,credits.names,e.isbn)),lower(?))>0
+-                ORDER BY p.id LIMIT ? OFFSET ?
++                ORDER BY p.id
+                 """, (rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getLong(4),
+                         rs.getString(5), rs.getString(6), rs.getString(7),
+                         rs.getObject(8, Integer.class), rs.getObject(9, Integer.class), rs.getBoolean(10),
+@@ -74,8 +85,8 @@ class LibraryService {
+                         rs.getObject(13, LocalDate.class), rs.getObject(14, LocalDate.class),
+                         rs.getObject(15, Integer.class), rs.getString(16),
+                         (UUID[]) rs.getArray(17).getArray(), (String[]) rs.getArray(18).getArray(),
+-                        (String[]) rs.getArray(19).getArray(), (String[]) rs.getArray(20).getArray()),
+-                user, state, state, favorites, shelf, shelf, tag.strip(), tag.strip(), q.strip(), size, page * size);
++                        (String[]) rs.getArray(19).getArray(), (String[]) rs.getArray(20).getArray(),rs.getObject(21,UUID.class)),
++                user, state, state, favorites, shelf, shelf, tag.strip(), tag.strip(), after, after, editionsOnly, q.strip(), q.strip(), size, page * size);
+     }
+ 
+     @Transactional(readOnly = true)
+diff --git a/backend/src/main/java/com/luma/library/PersonalLibraryController.java b/backend/src/main/java/com/luma/library/PersonalLibraryController.java
+index 13a599a..5158dac 100644
+--- a/backend/src/main/java/com/luma/library/PersonalLibraryController.java
++++ b/backend/src/main/java/com/luma/library/PersonalLibraryController.java
+@@ -33,8 +33,12 @@ class PersonalLibraryController {
+             @RequestParam(required=false) ReadingProgress.Status status,
+             @RequestParam(required=false) UUID shelf,
+             @RequestParam(defaultValue="") @Size(max=40) String tag,
+-            @RequestParam(defaultValue="false") boolean favorites) {
+-        return library.entries(user.id(), page, size, q, status, shelf, tag, favorites);
++            @RequestParam(defaultValue="false") boolean favorites,
++            @RequestParam(required=false) UUID after,
++            @RequestParam(defaultValue="false") boolean editionsOnly) {
++        if (after != null && page != 0) throw new com.luma.auth.AccountProblem(HttpStatus.BAD_REQUEST,
++                "Use a cursor or a page number, not both.");
++        return library.entries(user.id(), page, size, q, status, shelf, tag, favorites, after, editionsOnly);
+     }
+ 
+     @PutMapping("/{key}")
+diff --git a/backend/src/main/java/com/luma/books/discovery/CatalogService.java b/backend/src/main/java/com/luma/books/discovery/CatalogService.java
+index 9ef0bf9..a97cbdc 100644
+--- a/backend/src/main/java/com/luma/books/discovery/CatalogService.java
++++ b/backend/src/main/java/com/luma/books/discovery/CatalogService.java
+@@ -20,9 +20,16 @@ public class CatalogService {
+ 
+     CatalogService(BookProvider provider, CatalogOptions options) {
+         this.provider = provider;
+-        searches = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(options.cacheTtl()).build();
+-        details = Caffeine.newBuilder().maximumSize(512).expireAfterWrite(options.cacheTtl()).build();
+-        known = Caffeine.newBuilder().maximumSize(1500).expireAfterWrite(options.cacheTtl()).build();
++        searches = Caffeine.newBuilder().recordStats().maximumSize(256).expireAfterWrite(options.cacheTtl()).build();
++        details = Caffeine.newBuilder().recordStats().maximumSize(512).expireAfterWrite(options.cacheTtl()).build();
++        known = Caffeine.newBuilder().recordStats().maximumSize(1500).expireAfterWrite(options.cacheTtl()).build();
++    }
++
++    @org.springframework.beans.factory.annotation.Autowired
++    void metrics(io.micrometer.core.instrument.MeterRegistry registry) {
++        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, searches, "catalog.search");
++        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, details, "catalog.details");
++        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, known, "catalog.works");
+     }
+ 
+     public record Response<T>(String provider, boolean cached, T data) {}
+diff --git a/backend/src/main/java/com/luma/books/discovery/OpenLibraryClient.java b/backend/src/main/java/com/luma/books/discovery/OpenLibraryClient.java
+index 38f98e0..427fabe 100644
+--- a/backend/src/main/java/com/luma/books/discovery/OpenLibraryClient.java
++++ b/backend/src/main/java/com/luma/books/discovery/OpenLibraryClient.java
+@@ -83,7 +83,7 @@ final class OpenLibraryClient {
+ 
+     private HttpResponse<byte[]> fetch(HttpRequest request)
+             throws InterruptedException, ExecutionException, TimeoutException {
+-        var response = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
++        var response = http.sendAsync(request, HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), 4_000_000L));
+         try {
+             return response.get(options.requestTimeout().toMillis(), TimeUnit.MILLISECONDS);
+         } finally {

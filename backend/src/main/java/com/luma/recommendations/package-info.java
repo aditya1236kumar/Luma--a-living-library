@@ -1,2 +1,2 @@
-/** Reserved for Luma's recommendations feature. */
+/** Private reader preferences and recommendation dismissals. */
 package com.luma.recommendations;

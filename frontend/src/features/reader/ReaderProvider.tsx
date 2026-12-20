@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
+import { libraryScope, loadLibrary } from './pagination'
+import { useMemo, createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { libraryError, optimistic, payload, statuses, type Row } from './library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '../auth/SessionProvider'
@@ -26,45 +28,62 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
   const { user, pending } = useSession()
   const [guest, setGuest] = useState(readLocal)
   const client = useQueryClient()
-  const queryKey = ['private', user?.id, 'library']
+  const { pathname } = useLocation()
+  const scope = libraryScope(pathname)
+  const editionsOnly = scope === 'editions'
+  const needsLibrary = scope !== 'none'
+  const queryKey = ['private', user?.id, 'library', editionsOnly]
   const library = useQuery({
     queryKey,
-    enabled: !!user,
+    enabled: !!user && needsLibrary,
     retry: false,
     gcTime: 0,
-    queryFn: async ({ signal }) => {
-      const rows: Row[] = []
-      for (let page = 0; ; page++) {
-        const slice = await api<Row[]>('/me/library?page=' + page, 'GET', undefined, signal)
-        rows.push(...slice)
-        if (slice.length < 100) return rows
-      }
-    },
+    queryFn: ({ signal }) =>
+      loadLibrary(editionsOnly, (url) => api<Row[]>(url, 'GET', undefined, signal)),
   })
-  const books: Reader['books'] = {}
-  if (user && !library.isError)
-    for (const row of library.data ?? []) {
-      const { workId, title, author, year, coverId, isbn, status, percent, ...details } = row
-      const entry: Entry = {
-        ...details,
-        shelf: shelves[statuses.indexOf(status)],
-        progress: percent,
-      }
-      if (workId || isbn) {
-        entry.snapshot = {
-          workId: workId || undefined,
-          isbn: isbn ?? '',
-          author: author || 'Unknown author',
-          year,
+  const books = useMemo(() => {
+    const books: Reader['books'] = {}
+    if (user && !library.isError)
+      for (const row of library.data ?? []) {
+        const {
+          cursor,
+          workId,
           title,
+          author,
+          authors,
+          subjects,
+          year,
           coverId,
-          genre: '',
-          summary: '',
+          isbn,
+          status,
+          percent,
+          ...details
+        } = row
+        void cursor
+        const entry: Entry = {
+          ...details,
+          shelf: shelves[statuses.indexOf(status)],
+          progress: percent,
         }
-        books[workId || isbn!] = entry
-        if (workId && isbn) books[isbn] = { ...entry, snapshot: undefined }
+        if (workId || isbn) {
+          entry.snapshot = {
+            workId: workId || undefined,
+            isbn: isbn ?? '',
+            author: author || 'Unknown author',
+            authors,
+            subjects,
+            year,
+            title,
+            coverId,
+            genre: '',
+            summary: '',
+          }
+          books[workId || isbn!] = entry
+          if (workId && isbn) books[isbn] = { ...entry, snapshot: undefined }
+        }
       }
-    }
+    return books
+  }, [user, library.data, library.isError])
   const reader = user ? { ...guest, name: user.displayName, books } : guest
   async function save(isbn: string, entry: Entry | null, observedVersion?: number) {
     const message = entry ? 'Reading details saved' : 'Removed from your library'
@@ -98,8 +117,18 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
           }
           return previous ? rows.map((r) => (r === previous ? next : r)) : [next, ...rest]
         },
-        () => (body ? api(path, 'PUT', body) : api(path + '?version=' + version, 'DELETE')),
+        () =>
+          body
+            ? api(
+                path +
+                  '?zone=' +
+                  encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),
+                'PUT',
+                body,
+              )
+            : api(path + '?version=' + version, 'DELETE'),
       )
+      await client.invalidateQueries({ queryKey: ['private', user.id, 'analytics'] })
     } catch (e) {
       setNotice({ text: libraryError(e), error: true })
       throw e
@@ -131,7 +160,7 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
         reader,
         update,
         save,
-        libraryPending: pending || (!!user && library.isPending),
+        libraryPending: pending || (!!user && needsLibrary && library.isPending),
         libraryFailed: !!user && library.isError,
       }}
     >

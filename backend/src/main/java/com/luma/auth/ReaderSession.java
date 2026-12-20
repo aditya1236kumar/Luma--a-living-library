@@ -46,7 +46,8 @@ final class ReaderSession extends OncePerRequestFilter {
         }
         var session = request.getSession(false);
         if (session != null && session.getAttribute(KEY) instanceof AccountService.Identity id
-                && path.startsWith("/api/v1/") && !path.equals("/api/v1/health")) {
+                && (path.startsWith("/api/v1/") || path.startsWith("/actuator/metrics"))
+                && !path.equals("/api/v1/health")) {
             var profile = accounts.current(id);
             if (profile == null) {
                 end(request);

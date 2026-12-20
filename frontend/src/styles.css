@@ -4,6 +4,9 @@
 @import './styles/pages.css';
 @import './styles/library.css';
 @import './styles/documents.css';
+@import './styles/research.css';
+@import './styles/recommendations.css';
+@import './styles/analytics.css';
 
 @font-face {
   font-family: Serif;

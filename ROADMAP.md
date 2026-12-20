@@ -1,6 +1,6 @@
 # Luma 2.0 roadmap
 
-Phase 7 adds [private document ingestion](docs/ingestion.md). Phase 6 adds [personal libraries](docs/library.md). Phase 5 delivers [Open Library discovery](docs/discovery.md). The original proposals for a hosting cutover and document ingestion remain deferred. Later implementation requires an explicit request. [DEVELOPMENT.md](DEVELOPMENT.md) records progress. [AUDIT.md](AUDIT.md) defines the findings and [ARCHITECTURE.md](ARCHITECTURE.md) defines proposed contracts.
+Phase 8 adds [document chat and citations](docs/research.md). Phase 7 adds [private document ingestion](docs/ingestion.md). Phase 6 adds [personal libraries](docs/library.md). Phase 5 delivers [Open Library discovery](docs/discovery.md). The original proposals for a hosting cutover remain deferred. Later implementation requires an explicit request. [DEVELOPMENT.md](DEVELOPMENT.md) records progress. [AUDIT.md](AUDIT.md) defines the findings and [ARCHITECTURE.md](ARCHITECTURE.md) defines proposed contracts.
 
 ## Priorities and dependencies
 
@@ -8,9 +8,11 @@ Phase 7 adds [private document ingestion](docs/ingestion.md). Phase 6 adds [pers
 | --- | --- | --- |
 | P0 — Accurate discovery | 5 and future cutover | A reader must be able to distinguish real books, zero matches and an unavailable catalog before saving live results. |
 | P1 — Personal library | 3–4 | Durable, isolated user data provides value independently of AI and establishes ownership for uploads. |
-| P1 — Document research | 7 and deferred retrieval | Extract and verify source text before evaluating generated answers. Access control precedes all private retrieval. |
+| P1 — Document research | 7 and 8 | Extract and verify source text before evaluating generated answers. Access control precedes all private retrieval. |
+| P1 — Personal recommendations | 9 | Use saved feedback and public catalog metadata before considering cross-reader models. |
+| P1 — Reading analytics | 10 | Use logged activity to calculate goals, streaks and achievements. |
 | Release requirement | 7 | Verify restore, rollback, privacy, reliability and operating cost before production release. Apply tests and security controls throughout. |
-| Deferred | Unscheduled | Redis, separate worker services, OCR, chat history, additional catalog providers and advanced ranking need a measured problem or explicit product requirement. |
+| Deferred | Unscheduled | Redis, separate worker services, OCR, additional catalog providers and advanced ranking need a measured problem or explicit product requirement. |
 
 The legacy README's four broad phases are historical context. This proposal moves tests, API contracts and security earlier because the current system can report success for incorrect data and private content needs ownership from day one.
 
@@ -91,19 +93,38 @@ Before coding, inspect the checkout and dependencies, identify conflicts and exp
 - [ ] Validate provider policies, retention, physical deletion and operational limits against a deployment bucket before public use.
 
 
-## Deferred — Semantic retrieval and cited research
+## Phase 8 — Semantic retrieval and cited research
 
-**Depends on private ingestion.** Connect configurable Spring AI providers to pgvector storage after source text and access controls are verifiable.
+- [x] Index authorized chunks with Spring AI and pgvector. Isolate owner and model before exact cosine ranking.
+- [x] Provide source-scoped streaming, conversation history, page references and document study tools.
+- [x] Test unowned IDs, missing evidence, provider failure, citation checks and source deletion.
+- [x] [Measure retrieval, attribution, coverage, latency and abstention](docs/evaluation.md) on authorized development material.
+- [ ] Review larger independent evaluations, provider data policies and model migration performance before production.
 
-- [ ] Verify model, vector dimensions and version compatibility during indexing and query. Exercise a failed reindex and recovery without mixing versions. Verify the configured providers with an approved non-sensitive sample.
-- [ ] For known questions, retrieve expected passages using owner and document filters. A cross-user or deleted document never appears in candidates, model context or citations. Reject unauthorized IDs before external calls.
-- [ ] Each successful response links to supporting text and page numbers. A reviewer can open the source and check the answer. Reject invented references, and report insufficient evidence for unsupported questions.
-- [ ] Test provider failure, missing configuration and instructions embedded in PDFs. No templated answer replaces a failed generation. Catalog and saved library still work.
-- [ ] Create a versioned evaluation set with answerable and unanswerable cases. Agree on thresholds before evaluating, then record retrieval recall, citation support, abstention, latency and cost against them.
+## Phase 9 — Explainable recommendations
+
+- [x] Combine explicit interests with genuine saved progress, favorites and ratings. Show the actual basis of a recommendation.
+- [x] Offer five sections, labeled cold starts and optional Open Library expansion. Exclude saved and dismissed items, deduplicate and diversify each list.
+- [x] Persist preferences and dismissals per account. Verify reset keeps the reader’s library and disables history.
+- [x] Compare precision, recall and nDCG with two baselines on [reproducible development profiles](docs/recommendations.md).
+- [ ] Defer collaborative filtering until genuine interactions support evaluation on independent readers and later time windows.
+
+## Phase 10 — Reading analytics
+
+- [x] Show owner-scoped reading totals, favorites, average rating, weekly activity, monthly trends and a year of daily activity.
+- [x] Allow optional session page counts and recurring daily and monthly goals plus a year-specific book challenge.
+- [x] Verify time zones, midnight, overlap handling, streaks, corrections and the five unique achievements. [Document definitions and tests](docs/analytics.md).
+
+## Phase 11 — Performance and reliability
+
+- [x] Measure a repeatable local load with controlled accounts and mocked providers. Report latency, throughput, errors, cache usage, SQL counts and browser observations in [PERFORMANCE.md](PERFORMANCE.md).
+- [x] Optimize pagination, session lookups, route loading and image priority. Bound background admissions and concurrent model work.
+- [x] Verify query isolation, failure responses, readiness and administrative metrics. Defer shared caching until a workload justifies it.
+- [ ] Validate production traffic, real provider performance and field Web Vitals before deployment.
 
 ## Deferred — Production readiness
 
-**Depends on Phase 7 and the deferred research capabilities for the complete product.** Demonstrate repeatable operation before claiming production readiness.
+**Includes Phases 8 through 11.** Demonstrate repeatable operation before claiming production readiness.
 
 - [ ] Build versioned Docker images from a clean checkout. Deploy to staging with secrets supplied at runtime. Verify HTTPS, origin policy, API routing, private storage and health checks.
 - [ ] Run end-to-end discovery, account, progress, upload, citation and deletion checks in staging. Review accessibility and dependency findings. Resolve release blockers and document residual risks.

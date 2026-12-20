@@ -15,6 +15,7 @@ type Item = {
   pageNumber?: number
   startedAt?: string
   endedAt?: string
+  pagesRead?: number | null
 }
 
 export function Journal(props: Props) {
@@ -74,6 +75,8 @@ function JournalItems({ bookId, total, kind }: Props & { kind: Kind }) {
             data,
           ),
       )
+      if (kind === 'sessions')
+        await client.invalidateQueries({ queryKey: ['private', user?.id, 'analytics'] })
       setEditing(undefined)
       if (!item) setPage(0)
       if (!data && items.data?.length === 1) setPage(Math.max(0, page - 1))
@@ -93,13 +96,31 @@ function JournalItems({ bookId, total, kind }: Props & { kind: Kind }) {
     if (kind === 'notes') values = { body: String(data.get('body')).trim() }
     else if (kind === 'bookmarks') values = { pageNumber: Number(data.get('page')) }
     else {
-      const start = new Date(String(data.get('start')))
-      const end = new Date(String(data.get('end')))
+      const time = (key: string, previous?: string) => {
+        const raw = String(data.get(key))
+        const normalized = raw.length === 16 ? raw + ':00' : raw
+        // Preserve an existing instant during the repeated fall-back hour.
+        const date =
+          previous && localTime(previous) === normalized ? new Date(previous) : new Date(raw)
+        return Number.isFinite(date.getTime()) && localTime(date.toISOString()) === normalized
+          ? date
+          : undefined
+      }
+      const start = time('start', editing?.startedAt)
+      const end = time('end', editing?.endedAt)
+      if (!start || !end) {
+        setError('Choose valid local times outside a skipped daylight-saving hour.')
+        return
+      }
       if (!(start < end && end <= new Date())) {
         setError('Choose a positive session duration ending in the past.')
         return
       }
-      values = { startedAt: start.toISOString(), endedAt: end.toISOString() }
+      values = {
+        startedAt: start.toISOString(),
+        endedAt: end.toISOString(),
+        pagesRead: data.get('pages') ? Number(data.get('pages')) : null,
+      }
     }
     if (await commit(editing, values)) form.reset()
   }
@@ -155,6 +176,22 @@ function JournalItems({ bookId, total, kind }: Props & { kind: Kind }) {
                 defaultValue={localTime(editing?.endedAt)}
               />
             </label>
+            <small>
+              Times use {Intl.DateTimeFormat().resolvedOptions().timeZone}. New entries use the
+              earlier occurrence of a repeated hour.
+            </small>
+            <label>
+              Pages read this session (optional)
+              <input
+                className="field"
+                type="number"
+                name="pages"
+                min="1"
+                max="2147483647"
+                defaultValue={editing?.pagesRead ?? ''}
+              />
+            </label>
+            <small>Enter the number you read, not your current page. Leave blank if unknown.</small>
           </>
         )}
         {error && <p role="alert">{error}</p>}
@@ -191,7 +228,8 @@ function JournalItems({ bookId, total, kind }: Props & { kind: Kind }) {
                   : new Date(item.startedAt!).toLocaleString() +
                     ' · ' +
                     Math.round((Date.parse(item.endedAt!) - Date.parse(item.startedAt!)) / 60000) +
-                    ' min')}
+                    ' min' +
+                    (item.pagesRead ? ' · ' + item.pagesRead + ' pages' : ''))}
             </p>
             <div className="row">
               <button

@@ -35,7 +35,7 @@ The [worker](../backend/src/main/java/com/luma/documents/DocumentPipeline.java) 
 | UPLOADING | A reservation exists. Storage has not yet been confirmed. |
 | PENDING | Waiting for processing or an automatic retry. |
 | PROCESSING | Worker checks the stored length and SHA-256 digest, then extracts and chunks text. |
-| READY | Text preview and chunks are available for future embedding. No model has been called. |
+| READY | Text preview and chunks are available. [Research indexing](research.md) has its own state when enabled. |
 | OCR_REQUIRED | PDF has no usable extracted text. Blank pages can also cause this. Run OCR externally and upload the searchable version. |
 | FAILED | Encrypted, corrupt, oversized, timed-out or mismatched input needs a corrected file. A transient processing failure gets up to three attempts, with ten and twenty seconds between attempts, then offers manual retry. |
 
@@ -47,7 +47,7 @@ The PDF reader uses a separate Java process with a 160 MiB heap, a 90-second tim
 
 - A PDF may contain up to 500 pages. Each TXT is one logical page. Extraction accepts up to 2,000,000 UTF-16 units and 10,000 chunks per file. Very long TXT files can fit the upload limit and exceed the extraction limit.
 - Normalize line endings, remove unsafe controls, collapse horizontal whitespace and preserve paragraph breaks. Blank pages produce no passages. For mixed PDFs only selectable text is extracted. OCR is not performed.
-- Split by Unicode code point within each page. Defaults are 1,200 characters and 150 characters of overlap. Each chunk records a zero-based global ordinal, a one-based page in both page fields and cleaned content. The document foreign key determines the owner. Chunk IDs can later be passed to the existing owner-checked embedding service. No vectors are generated here.
+- Split by Unicode code point within each page. Defaults are 1,200 characters and 150 characters of overlap. Each chunk records a zero-based global ordinal, a one-based page in both page fields and cleaned content. The document foreign key determines the owner. New chunks prefer sentence and word boundaries. When enabled, a separate indexer embeds the published chunks.
 - A folder is a flat label. Renaming a file or moving it changes only metadata. Preview reads persisted chunks. Search filters document names, not passage contents.
 
 ## Storage and deletion

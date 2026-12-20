@@ -11,12 +11,15 @@ import org.springframework.http.HttpStatus;
 
 record LibraryUpdate(@NotNull ReadingProgress.Status status, @NotNull @Min(0) @Max(100) Integer percent,
                      @Min(0) Long version, Boolean favorite, @Min(0) Integer currentPage,
-                     @Positive Integer totalPages, @PastOrPresent LocalDate startedOn,
-                     @PastOrPresent LocalDate completedOn, @Size(max=100) List<@NotNull UUID> shelfIds,
+                     @Positive Integer totalPages, LocalDate startedOn,
+                     LocalDate completedOn, @Size(max=100) List<@NotNull UUID> shelfIds,
                      @Size(max=30) List<@NotBlank @Size(max=40) @Pattern(regexp="[^,]+") String> tags,
                      @Min(1) @Max(5) Integer rating, @Size(max=10000) String review) {
 
-    void check() {
+    void check(LocalDate today) {
+        if (startedOn != null && startedOn.isAfter(today) || completedOn != null && completedOn.isAfter(today)) {
+            throw invalid("Reading dates cannot be in the future.");
+        }
         boolean finished = status == ReadingProgress.Status.FINISHED;
         boolean waiting = status == ReadingProgress.Status.TO_READ;
         if (finished != (percent == 100) || (waiting && (percent != 0 || startedOn != null))

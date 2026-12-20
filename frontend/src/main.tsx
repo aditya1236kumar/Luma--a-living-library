@@ -1,20 +1,43 @@
-import { StrictMode } from 'react'
+import { StrictMode, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LibraryLayout } from './layouts/LibraryLayout'
 import { ReaderProvider } from './features/reader/ReaderProvider'
 import { HomePage } from './pages/HomePage'
-import { CuratedPage } from './pages/CuratedPage'
-import { WorkPage } from './pages/WorkPage'
-import { ExplorePage, BookPage } from './pages/CatalogPages'
-import { DashboardPage, LibraryPage } from './pages/ReadingPages'
-import { AskPage } from './pages/WorkspacePages'
-import { DocumentsPage } from './pages/DocumentsPage'
 import { SessionProvider, ProtectedRoute } from './features/auth/SessionProvider'
 import { consumeFragment } from './features/auth/client'
-import { GuestPage, AuthPage, ProfilePage, SettingsPage } from './pages/AccountPages'
 import './styles.css'
+
+const CuratedPage = lazy(() =>
+  import('./pages/CuratedPage').then((m) => ({ default: m.CuratedPage })),
+)
+const WorkPage = lazy(() => import('./pages/WorkPage').then((m) => ({ default: m.WorkPage })))
+const ExplorePage = lazy(() =>
+  import('./pages/CatalogPages').then((m) => ({ default: m.ExplorePage })),
+)
+const BookPage = lazy(() => import('./pages/CatalogPages').then((m) => ({ default: m.BookPage })))
+const DashboardPage = lazy(() =>
+  import('./pages/ReadingPages').then((m) => ({ default: m.DashboardPage })),
+)
+const LibraryPage = lazy(() =>
+  import('./pages/ReadingPages').then((m) => ({ default: m.LibraryPage })),
+)
+const AskPage = lazy(() => import('./pages/WorkspacePages').then((m) => ({ default: m.AskPage })))
+const DocumentsPage = lazy(() =>
+  import('./pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
+)
+const RecommendationsPage = lazy(() =>
+  import('./pages/RecommendationsPage').then((m) => ({ default: m.RecommendationsPage })),
+)
+const GuestPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.GuestPage })))
+const AuthPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.AuthPage })))
+const ProfilePage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.ProfilePage })),
+)
+const SettingsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.SettingsPage })),
+)
 
 const linkToken = consumeFragment(window.location, window.history)
 const queryClient = new QueryClient()
@@ -22,8 +45,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <ReaderProvider>
-          <BrowserRouter>
+        <BrowserRouter>
+          <ReaderProvider>
             <Routes>
               <Route element={<LibraryLayout />}>
                 <Route index element={<HomePage />} />
@@ -48,6 +71,7 @@ createRoot(document.getElementById('root')!).render(
                 />
                 <Route path="guest" element={<GuestPage />} />
                 <Route element={<ProtectedRoute />}>
+                  <Route path="recommendations" element={<RecommendationsPage />} />
                   <Route path="ask" element={<AskPage />} />
                   <Route path="documents" element={<DocumentsPage />} />
                   <Route path="profile" element={<ProfilePage />} />
@@ -66,8 +90,8 @@ createRoot(document.getElementById('root')!).render(
                 />
               </Route>
             </Routes>
-          </BrowserRouter>
-        </ReaderProvider>
+          </ReaderProvider>
+        </BrowserRouter>
       </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,

@@ -1,0 +1,16 @@
+{
+ "documents":[
+  {"name":"Rowan field report","text":"The Rowan expedition counted 47 heron nests at Alder Marsh in May. The crew used a canoe for the survey."},
+  {"name":"Kite field report","text":"The Kite expedition counted 19 heron nests at Cedar Lake in June. The crew used a sailboat for the survey."},
+  {"name":"Orchard journal","text":"The Amber Orchard planted 82 plum trees in March. A drip irrigation system waters the plum trees."},
+  {"name":"Observatory log","text":"The Ember observatory installed a 36 centimeter telescope in August. Copper panels cover the dome."}
+ ],
+ "cases":[
+  {"question":"How many heron nests did the Rowan expedition count at Alder Marsh?","source":0,"fact":"47"},
+  {"question":"What boat did the Kite expedition use for its Cedar Lake survey?","source":1,"fact":"sailboat"},
+  {"question":"How many plum trees did Amber Orchard plant?","source":2,"fact":"82"},
+  {"question":"What material covers the dome at the Ember observatory?","source":3,"fact":"copper"},
+  {"question":"Who composed the music for the opera?","source":-1,"fact":""},
+  {"question":"What was the name of the captain of the Kite expedition?","source":-1,"fact":""}
+ ]
+}

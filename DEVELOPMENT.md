@@ -2,9 +2,9 @@
 
 ## Current status
 
-**Phase 7 — Private document ingestion, 20 December 2026.**
+**Phase 11 — Performance and reliability, 20 December 2026.**
 Search is public. Guests save locally and verified readers save to PostgreSQL.
-Private TXT and PDF ingestion prepares text for later embedding. AI and a hosting cutover remain deferred.
+Opt-in models can index extracted passages and answer questions with page citations. Hosting cutover remains deferred.
 [Engineering standards](AGENTS.md) govern each explicitly requested phase.
 
 | Phase | Scope | Status |
@@ -17,7 +17,64 @@ Private TXT and PDF ingestion prepares text for later embedding. AI and a hostin
 | 5 | Open Library discovery | Implemented and checked locally |
 | 6 | Personal library management | Implemented and checked locally |
 | 7 | Document management and ingestion | Implemented and checked locally |
-| Deferred | Cited research, production readiness and hosting cutover | Proposed |
+| 8 | Document-grounded research | Implemented and checked locally |
+| 9 | Explainable personal recommendations | Implemented and checked locally |
+| 10 | Personal reading analytics | Implemented and checked locally |
+| 11 | Performance and reliability | Implemented and benchmarked locally |
+| Deferred | Production readiness and hosting cutover | Proposed |
+
+## Phase 11 record
+
+- Updated the library query to select a page before joining metadata. Added cursor traversal and edition filtering. Session checks now read roles and the session epoch together on every private request.
+- Added catalog rate limits, cache metrics, bounded document and AI work, database timeouts and overload handling. Kept the existing per-process public cache. The controlled workload did not justify Redis.
+- Split frontend routes and the shelf dialog, prioritized the home image, scoped library requests, deferred filtering and bounded dashboard previews. Added browser request deadlines and recovery for failed page loads.
+- Added [PERFORMANCE.md](PERFORMANCE.md), the [HTTP driver](backend/src/test/java/com/luma/PerformanceTest.java), [browser driver, raw results and comparison patch](infrastructure/performance). Updated setup, environment, architecture, roadmap, library and discovery documentation. Use the [local startup guide](README.md#start-luma-20-locally) for the app and [isolated benchmark instructions](PERFORMANCE.md#reproduce) to repeat the measurements.
+
+### Phase 11 checks
+
+- Native PostgreSQL verification passed 55 backend tests. The regular suite skipped the opt-in performance and live AI runs. The performance test ran separately four times with 0 errors in 1,440 measured requests. Frontend build, lint, formatting and 36 tests passed, including library loading on mixed-case routes with trailing slashes. Signed-in browser checks passed on desktop and mobile layouts, including journal updates and dashboard totals.
+- With 1,200 synthetic works, repeat page 10 p95 fell from 573 to 149 ms and SQL calls per library request fell from three to two. The browser fixture transferred 18.3% less initial gzip JavaScript and made one library request instead of 13. Public catalog hits were 90% with four repeated keys.
+- Repeat first paint with content was 120 ms slower. Page 0 and analytics p95 rose, and mean catalog latency rose slightly. These short local runs do not establish production capacity, real provider latency or field Core Web Vitals. Docker and live AI evaluation were not rerun.
+
+## Phase 10 record
+
+- Added [Flyway V12](backend/src/main/resources/db/migration/V12__reading_analytics.sql), [calendar, analytics queries and goals API](backend/src/main/java/com/luma/analytics) and shared time zone validation. Updated library date checks, session DTOs, journal storage and the reading session entity. Existing sessions have no page count unless a reader adds one.
+- Added [dashboard components, Chart.js charts and frontend tests](frontend/src/features/analytics), responsive styles and journal page entry. Updated the frontend dependency lock, reader cache refresh, database guide, architecture, roadmap, library guide and README.
+- Run the [normal application setup](README.md#start-luma-20-locally), including `npm.cmd --prefix frontend ci` after pulling the updated lockfile. Sign in and open [Reading dashboard](http://localhost:5173/dashboard). See [measurement rules and API](docs/analytics.md) for local date handling, streaks, goals and achievement calculation.
+- Page totals include explicit session counts only. Overlapping intervals count once for reading time. Undated completions count toward lifetime books and completion achievements but have no date for streaks, charts or annual challenges. Favorite lists depend on available metadata. Derived achievements can change when the underlying activity is corrected or removed.
+
+### Phase 10 checks
+
+- Maven clean verification on isolated PostgreSQL 17 with pgvector passed 51 tests. One optional live AI evaluation was skipped. [Analytics tests](backend/src/test/java/com/luma/analytics/AnalyticsTest.java) cover overlap, streaks, leap day, DST, midnight, annual rollover, corrections, duplicate prevention and isolation. HTTP checks cover validation and authentication.
+- Frontend build, lint, formatting and 33 tests passed. The packaged API started with V12. Chrome verified a temporary reader’s empty state, three saved targets, session logging, totals, goals, chart switching, keyboard heatmap navigation, monthly table and a single award after reload at 390 and 1320 pixel widths. Deleted the test account. Docker and production-scale performance remain unverified.
+
+## Phase 9 record
+
+- Added [V11](backend/src/main/resources/db/migration/V11__recommendation_preferences.sql), [private preferences and dismissals](backend/src/main/java/com/luma/recommendations), and subject and author metadata in discovery, import and library reads. Adjusted the development seed to reuse an existing science fiction category.
+- Added the [recommendation page](frontend/src/pages/RecommendationsPage.tsx), [ranking code and tests](frontend/src/features/recommendations), navigation, reader metadata and responsive styles. Updated the architecture, database guide, discovery guide, README and roadmap.
+- After [normal startup](README.md#start-luma-20-locally), sign in and open [Recommendations](http://localhost:5173/recommendations). No additional dependencies, API keys or model server are required. Open Library expansion is optional.
+- [Evaluation and limitations](docs/recommendations.md) cover eight synthetic profiles. Macro Precision@3 was 0.4167, Recall@3 was 0.8125 and nDCG@3 was 0.7984. The genre baseline scored 0.3333, 0.5625 and 0.5484. These small editorial tests cannot predict reader satisfaction. Sparse subjects and translation aliases limit matches. Collaborative filtering awaits genuine interaction data.
+
+### Phase 9 checks
+
+- Clean Maven verification passed on isolated PostgreSQL 17 with pgvector. 45 tests passed and the opt-in Phase 8 model evaluation was skipped. The frontend build, lint, formatting and 31 tests passed.
+- Chrome checked 390 and 1320 pixel layouts, all five sections, live Open Library author expansion and a simulated 503 response. Verified preference updates, persistent dismissal, exclusion of a completed title, reset with library preservation and temporary account cleanup. The packaged API started with V11 and the existing local AI settings. Docker and production load were not tested.
+
+## Phase 8 record
+
+- Added [V10](backend/src/main/resources/db/migration/V10__grounded_research.sql) and [the research feature](backend/src/main/java/com/luma/ai). Spring AI supports independently configured OpenAI-compatible chat and embedding endpoints. PostgreSQL stores usage, model-specific jobs, vectors, private conversations, messages and passage references.
+- Added [the chat page](frontend/src/pages/WorkspacePages.tsx), [streaming client and source dialog](frontend/src/features/ai), source selection, study tools, follow-up questions and history. Document deletion also removes dependent transcripts.
+- Updated page chunking, configuration, dependency lock, diagram, setup and roadmap. [Architecture and local setup](docs/research.md) describe the context budget, ranking, failure handling and authorization.
+- [Measured results](docs/evaluation.md) include a failed attribution baseline and the improved run. The small local model frequently omitted source numbers. Short extractive responses can be matched to a unique excerpt after lexical checks. Unsupported claims are withheld. These checks cannot establish semantic truth.
+- The local development set has four answerable and two unsupported cases. Recall@2 was 4/4, supported citations 4/4, grounded answers 4/4 and appropriate abstentions 2/2. Mean retrieval took 52.3 ms and mean server response time was 1815.5 ms. Prompt tuning used this set. Broader accuracy is unknown.
+
+### Phase 8 checks
+
+- Frontend production build, lint, formatting and 23 tests passed. Verified the local runner and both model digests. The opt-in Spring AI evaluation ran against real MiniLM and Qwen models with native PostgreSQL 17 and pgvector.
+- Maven clean verification passed with 44 tests and one opt-in evaluation skipped in the regular suite. The separate live evaluation passed. Checked build inputs and the regenerated dependency lock against the repository, parsed YAML, verified 38 database diagram relationships and checked 200 documentation targets.
+- Started the packaged API with V10 and both local models. Chrome verified the flow at 390 and 1320 pixels using a temporary reader. Uploaded an original TXT note, waited for indexing, received `47 [1]` and opened the matching page 1 excerpt. Reloaded the saved conversation, deleted the source and confirmed the transcript disappeared. Removed the test account and verified file cleanup.
+- To run locally, follow [application setup](README.md#start-luma-20-locally) and [the CPU model instructions](docs/research.md#local-cpu-option). Sign in, upload an authorized file in [Documents](http://localhost:5173/documents) and select it in [Ask Luma](http://localhost:5173/ask) after indexing.
+- Docker, hosted providers, production quotas and adversarial testing beyond the included checks remain unverified. AI stays disabled unless explicitly configured.
 
 ## Phase 7 record
 

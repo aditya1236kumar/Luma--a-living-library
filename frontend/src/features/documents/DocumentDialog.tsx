@@ -121,7 +121,7 @@ export function DocumentDialog({ doc, action, close, refresh }: Props) {
             <p>
               {doc.label} —{' '}
               {action === 'delete'
-                ? 'This permanently removes the document and its passages. The stored file is queued for deletion.'
+                ? 'This permanently removes the document, its passages and any conversations that used it. The stored file is queued for deletion.'
                 : 'Luma will process the stored copy again.'}
             </p>
           )}

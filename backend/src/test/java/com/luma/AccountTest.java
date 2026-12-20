@@ -136,11 +136,68 @@ class AccountTest extends DatabaseTestSupport {
     }
 
     @Test
+    void libraryCursorAndEditionFilterRespectOwnerAndRoleChangesAreImmediate() throws Exception {
+        var browser = new Browser().register();
+        for (String key : List.of("9780441172719","9780441478125","9780375704024")) {
+            browser.send("PUT","v1/me/library/"+key,Map.of("status","TO_READ","percent",0),204);
+        }
+        var one = json.readTree(browser.get("me/library?editionsOnly=true&size=1",200)).get(0);
+        var later = json.readTree(browser.get("me/library?after="+one.get("cursor").asString(),200));
+        assertThat(later.size()).isEqualTo(2);
+        assertThat(later.toString()).doesNotContain(one.get("isbn").asString());
+        assertThat(browser.get("me/library?q=Herbert",200)).contains("Dune").doesNotContain("Norwegian");
+        browser.get("me/library?page=1&after="+one.get("cursor").asString(),400);
+        var metrics = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/actuator/metrics"))
+                .header("Cookie",browser.cookie).GET().build();
+        assertThat(http.send(metrics,HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
+        sql.update("INSERT INTO user_roles(user_id,role_id) SELECT u.id,r.id FROM users u,roles r WHERE email=? AND r.name='ADMIN'",browser.email);
+        assertThat(http.send(metrics,HttpResponse.BodyHandlers.ofString()).body()).contains("cache.gets","http.server.requests");
+    }
+
+    @Test
+    void analyticsRequiresAuthenticationAndValidatesZoneAndTargets() throws Exception {
+        var browser = new Browser();
+        browser.get("me/analytics",401);
+        browser.register();
+        browser.get("me/analytics?zone=Unknown",400);
+        int year = java.time.Year.now(java.time.ZoneOffset.UTC).getValue();
+        var path = "v1/me/analytics/goals";
+        browser.send("PUT",path,Map.of("year",year,"dailyMinutes",-1),400);
+        browser.send("PUT",path,Map.of("year",year,"monthlyPages",0),400);
+        browser.send("PUT",path,Map.of("year",year,"annualBooks",5),204);
+        assertThat(browser.get("me/analytics",200)).contains("\"annualBooks\":5");
+        assertThat(new Browser().register().get("me/analytics",200)).doesNotContain("\"annualBooks\":5");
+    }
+
+    @Test
+    void preferencesArePrivateAndResetDoesNotEraseLibrary() throws Exception {
+        var path = "me/recommendations";
+        var reader = new Browser();
+        reader.get(path, 401);
+        reader.register();
+        var other = new Browser().register();
+        reader.send("PUT", "v1/me/library/9780441172719", Map.of("status","FINISHED","percent",100), 204);
+        var settings = Map.of("history",true,"genres",List.of(" Fantasy ","fantasy"),"authors",List.of("A Writer"));
+        reader.send("PUT", "v1/"+path, settings, 204);
+        reader.post(path+"/dismiss", Map.of("keys", List.of("OL12W","work:title|author")), 204);
+        reader.post(path+"/dismiss", Map.of("keys", List.of("OL12W")), 204);
+        reader.post(path+"/dismiss", Map.of("keys", List.of("BAD")), 400);
+        reader.send("PUT", "v1/"+path, Map.of("history",true,"genres",List.of(" "),"authors",List.of()), 400);
+        reader.send("PUT", "v1/"+path, settings, 204);
+        assertThat(reader.get(path, 200)).containsOnlyOnce("OL12W").contains("A Writer","Fantasy").doesNotContain("fantasy");
+        assertThat(other.get(path, 200)).doesNotContain("OL12W","A Writer","Fantasy");
+        reader.send("DELETE","v1/"+path,null,204);
+        assertThat(reader.get(path, 200)).contains("\"history\":false").doesNotContain("OL12W","A Writer","Fantasy");
+        assertThat(reader.get("me/library", 200)).contains("9780441172719","FINISHED");
+        assertThat(other.get(path, 200)).contains("\"history\":true");
+    }
+
+    @Test
     void publicDiscoveryAndOwnerScopedWorkWithoutIsbn() throws Exception {
         String id = "OL" + Math.abs((long) UUID.randomUUID().hashCode()) + "W";
         var browser = new Browser();
         var work = new BookProvider.Work(id, "Discovery fixture", List.of("Test writer"), 2004, 95, 1,
-                List.of("eng"), new BookProvider.Edition(null,null,null,null,null,null,List.of(),null), List.of());
+                List.of("eng"), new BookProvider.Edition(null,null,null,null,null,null,List.of(),null), List.of(), List.of("Subject fixture", "subject fixture"));
         when(provider.name()).thenReturn("openlibrary");
         when(provider.validId(id)).thenReturn(true);
         when(provider.search(any())).thenReturn(new BookProvider.Results(List.of(work), 1L, true));
@@ -154,7 +211,8 @@ class AccountTest extends DatabaseTestSupport {
         String path = "v1/me/library/" + id;
         try {
             browser.send("PUT", path, Map.of("status", "READING", "percent", 30), 204);
-            assertThat(browser.get("me/library", 200)).contains(id, "Discovery fixture", "Test writer");
+            assertThat(browser.get("me/library", 200)).contains(id, "Discovery fixture", "Test writer", "Subject fixture");
+            assertThat(browser.get("me/library?editionsOnly=true", 200)).isEqualTo("[]");
             browser.send("PUT", path, Map.of("status", "FINISHED", "percent", 100, "version", 0), 204);
             browser.send("DELETE", path + "?version=1", null, 204);
         } finally {
@@ -164,6 +222,7 @@ class AccountTest extends DatabaseTestSupport {
                     WHERE b.provider='openlibrary' AND b.external_id=?
                     """, UUID.class, id);
             sql.update("DELETE FROM books WHERE provider='openlibrary' AND external_id=?", id);
+            sql.update("DELETE FROM categories c WHERE name=? AND NOT EXISTS (SELECT 1 FROM book_categories WHERE category_id=c.id)", "Subject fixture");
             author.forEach(key -> sql.update("DELETE FROM authors WHERE id=?", key));
         }
     }
@@ -259,6 +318,8 @@ class AccountTest extends DatabaseTestSupport {
         var session = Map.of("startedAt","2024-02-01T10:00:00Z","endedAt","2024-02-01T11:00:00Z");
         reader.send("POST", journal+"sessions",session,201);
         reader.send("POST", journal+"sessions",session,409);
+        reader.send("POST", journal+"sessions",Map.of("startedAt",session.get("startedAt"),
+                "endedAt",session.get("endedAt"),"pagesRead",0),400);
         reader.send("POST", journal+"sessions",Map.of("startedAt",session.get("endedAt"),
                 "endedAt",session.get("startedAt")),400);
         reader.send("DELETE",path+"?version=1",null,204);

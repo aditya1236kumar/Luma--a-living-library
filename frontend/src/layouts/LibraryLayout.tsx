@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { RouteBoundary } from '../components/RouteBoundary'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   ChartNoAxesColumn,
+  Compass,
   ChevronDown,
   CircleUserRound,
   Files,
@@ -28,6 +30,7 @@ const mainLinks = [
   ['/documents', 'Documents', Files],
 ] as const
 const readerLinks = [
+  ['/recommendations', 'Recommendations', Compass],
   ['/dashboard', 'Reading dashboard', ChartNoAxesColumn],
   ['/profile', 'Profile', CircleUserRound],
   ['/settings', 'Settings', Settings],
@@ -144,7 +147,17 @@ export function LibraryLayout() {
       <Header />
       <main ref={main} tabIndex={-1} id="main">
         <div key={pathname + (user?.id ?? 'guest')} className="route">
-          <Outlet />
+          <RouteBoundary>
+            <Suspense
+              fallback={
+                <p className="wrap page" role="status">
+                  Loading page…
+                </p>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </RouteBoundary>
         </div>
       </main>
       <footer>

@@ -24,12 +24,25 @@ final class TextChunks {
                     .replaceAll("\\n{3,}", "\n\n").strip();
             // Split in Unicode code points. Overlap never crosses a page boundary.
             int[] points = text.codePoints().toArray();
-            for (int from = 0; from < points.length; from += size - overlap) {
+            for (int from = 0; from < points.length;) {
                 int count = Math.min(size, points.length - from);
+                if (size >= 64 && from + count < points.length) {
+                    int word = 0;
+                    for (int pos = count; pos > Math.max(overlap, size * 2 / 3); pos--) {
+                        if (!Character.isWhitespace(points[from + pos])) continue;
+                        if (word == 0) word = pos;
+                        if (".!?。！？".indexOf(points[from + pos - 1]) >= 0 || points[from + pos] == '\n') {
+                            word = pos;
+                            break;
+                        }
+                    }
+                    if (word > 0) count = word;
+                }
                 String part = new String(points, from, count);
                 if (!part.isBlank()) chunks.add(new Chunk(chunks.size(), i + 1, part));
                 if (chunks.size() > 10000) throw new Rejected("TEXT_LIMIT");
                 if (from + count == points.length) break;
+                from += count - overlap;
             }
         }
         if (chunks.isEmpty()) throw new Rejected("NO_TEXT");

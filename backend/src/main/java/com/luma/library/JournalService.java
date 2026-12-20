@@ -16,10 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class JournalService {
     enum Kind {
-        notes("notes","user_id=? AND book_id=?", "body,NULL::int,NULL::timestamptz,NULL::timestamptz", "updated_at"),
+        notes("notes","user_id=? AND book_id=?", "body,NULL::int,NULL::timestamptz,NULL::timestamptz,NULL::int", "updated_at"),
         bookmarks("bookmarks","user_id=? AND (book_id=? OR edition_id IN (SELECT id FROM book_editions WHERE book_id=?))",
-                "NULL::text,page_number,NULL::timestamptz,NULL::timestamptz","page_number"),
-        sessions("reading_sessions","progress_id=?", "NULL::text,NULL::int,started_at,ended_at","started_at");
+                "NULL::text,page_number,NULL::timestamptz,NULL::timestamptz,NULL::int","page_number"),
+        sessions("reading_sessions","progress_id=?", "NULL::text,NULL::int,started_at,ended_at,pages_read","started_at");
 
         final String table, scope, projection, order;
 
@@ -39,9 +39,9 @@ class JournalService {
         }
     }
 
-    record Item(UUID id, long version, String body, Integer pageNumber, Instant startedAt, Instant endedAt) {}
+    record Item(UUID id, long version, String body, Integer pageNumber, Instant startedAt, Instant endedAt, Integer pagesRead) {}
     record Input(@Size(max=10000) String body, @Positive Integer pageNumber,
-                 @PastOrPresent Instant startedAt, @PastOrPresent Instant endedAt) {
+                 @PastOrPresent Instant startedAt, @PastOrPresent Instant endedAt, @Positive Integer pagesRead) {
         void check(Kind kind, Integer total) {
             boolean valid = switch (kind) {
                 case notes -> body != null && !body.isBlank() && pageNumber == null && startedAt == null && endedAt == null;
@@ -50,7 +50,7 @@ class JournalService {
                 case sessions -> body == null && pageNumber == null && startedAt != null
                         && endedAt != null && endedAt.isAfter(startedAt);
             };
-            if (!valid) throw new AccountProblem(HttpStatus.BAD_REQUEST, "Check the journal entry values.");
+            if (!valid || kind != Kind.sessions && pagesRead != null) throw new AccountProblem(HttpStatus.BAD_REQUEST, "Check the journal entry values.");
         }
     }
 
@@ -71,7 +71,8 @@ class JournalService {
                 + " WHERE " + kind.scope + " ORDER BY " + kind.order + " DESC,id LIMIT ? OFFSET ?",
                 (rs, i) -> new Item(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3),
                         rs.getObject(4, Integer.class), kind == Kind.sessions ? rs.getTimestamp(5).toInstant() : null,
-                        kind == Kind.sessions ? rs.getTimestamp(6).toInstant() : null), params.toArray());
+                        kind == Kind.sessions ? rs.getTimestamp(6).toInstant() : null,
+                        rs.getObject(7, Integer.class)), params.toArray());
     }
 
     private void check(UUID user, LibraryService.OwnedBook row, Kind kind, UUID id, long version) {
@@ -108,11 +109,12 @@ class JournalService {
             case sessions -> {
                 var start = Timestamp.from(input.startedAt());
                 var end = Timestamp.from(input.endedAt());
-                if (create) sql.update("INSERT INTO reading_sessions(id,progress_id,started_at,ended_at) VALUES (?,?,?,?)",
-                        id, row.id(), start, end);
-                else sql.update("UPDATE reading_sessions SET started_at=?,ended_at=? WHERE id=?", start, end, id);
+                if (create) sql.update("INSERT INTO reading_sessions(id,progress_id,started_at,ended_at,pages_read) VALUES (?,?,?,?,?)",
+                        id, row.id(), start, end, input.pagesRead());
+                else sql.update("UPDATE reading_sessions SET started_at=?,ended_at=?,pages_read=? WHERE id=?",
+                        start, end, input.pagesRead(), id);
             }
         }
-        return new Item(id, create ? 0 : version + 1, input.body(), input.pageNumber(), input.startedAt(), input.endedAt());
+        return new Item(id, create ? 0 : version + 1, input.body(), input.pageNumber(), input.startedAt(), input.endedAt(), input.pagesRead());
     }
 }

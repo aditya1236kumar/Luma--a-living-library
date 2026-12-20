@@ -9,7 +9,7 @@ import org.testcontainers.utility.DockerImageName;
 /** One ephemeral PostgreSQL per test JVM, shared across Spring contexts. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "luma.cors.allowed-origins=https://reader.example", "springdoc.api-docs.enabled=true",
-        "luma.embedding.dimensions=3",
+        "luma.embedding.dimensions=3", "luma.research.enabled=false",
         "luma.documents.worker=false","luma.documents.directory=${java.io.tmpdir}/luma-tests-${random.uuid}"
 })
 public abstract class DatabaseTestSupport {

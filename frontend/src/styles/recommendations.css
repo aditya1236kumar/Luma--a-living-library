@@ -1,0 +1,101 @@
+.choice-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block: 1.5rem;
+}
+.choice-tabs button {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  font-size: 0.9rem;
+}
+.choice-tabs button[aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--paper);
+}
+.choice-tabs button:hover {
+  border-color: var(--pine);
+}
+.picks-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  background: var(--soft);
+  padding: clamp(1rem, 3vw, 2.25rem);
+  border-radius: 1rem;
+  margin-bottom: 1.5rem;
+}
+.picks-intro h2 {
+  margin-block: 0.4rem;
+}
+.picks-options,
+.pick-form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.picks-options {
+  width: min(100%, 20rem);
+}
+.picks-options > *,
+.picks-options .select {
+  min-width: 0;
+  max-width: 100%;
+}
+.picks-options .select {
+  display: flex;
+  align-items: center;
+}
+.picks-options select,
+.pick-form input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  margin-block: 0.35rem;
+  padding: 0.7rem 2rem 0.7rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  text-overflow: ellipsis;
+}
+.pick-form input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--pine);
+}
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 2rem 1.5rem;
+  margin-block: 2rem;
+}
+.pick {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow-wrap: anywhere;
+}
+.pick > p {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  margin: 0.7rem 0;
+  color: var(--muted);
+}
+.pick > button {
+  align-self: start;
+  margin-top: auto;
+  min-height: 36px;
+}
+@media (max-width: 520px) {
+  .pick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 0.95rem;
+  }
+  .choice-tabs button {
+    font-size: 0.82rem;
+    padding: 0.45rem 0.7rem;
+  }
+}

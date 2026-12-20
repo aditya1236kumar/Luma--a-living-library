@@ -81,7 +81,7 @@ class DatabaseTest extends DatabaseTestSupport {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void flywayCanRevalidateAndRestartWithoutReapplyingMigrations() {
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT vector_dims('[1,2]'::vector)", Integer.class)).isEqualTo(2);
     }

@@ -22,6 +22,13 @@ public class ReadingSession extends AuditedEntity {
     @Column(name = "ended_at", nullable = false)
     private Instant endedAt;
 
+    @Column(name = "pages_read")
+    private Integer pagesRead;
+
+    public Integer getPagesRead() {
+        return pagesRead;
+    }
+
     protected ReadingSession() {}
 
     public ReadingSession(ReadingProgress progress, Instant startedAt, Instant endedAt) {

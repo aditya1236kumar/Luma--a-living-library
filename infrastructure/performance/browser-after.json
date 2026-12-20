@@ -1,0 +1,65 @@
+{
+  "chrome": "159.0.8154.108",
+  "runs": [
+    {
+      "signedIn": false,
+      "lcp": 1308,
+      "cls": 0.0005365301662754687,
+      "maxEvent": 48,
+      "fcp": 1308,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 0
+    },
+    {
+      "signedIn": false,
+      "lcp": 808,
+      "cls": 0.0005365301662754687,
+      "maxEvent": 32,
+      "fcp": 808,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 0
+    },
+    {
+      "signedIn": false,
+      "lcp": 740,
+      "cls": 0.0005365301662754687,
+      "maxEvent": 40,
+      "fcp": 740,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 0
+    },
+    {
+      "signedIn": false,
+      "lcp": 904,
+      "cls": 0.0005365301662754687,
+      "maxEvent": 32,
+      "fcp": 640,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 0
+    },
+    {
+      "signedIn": false,
+      "lcp": 912,
+      "cls": 0.0005365301662754687,
+      "maxEvent": 32,
+      "fcp": 912,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 0
+    },
+    {
+      "signedIn": true,
+      "lcp": 756,
+      "cls": 0.00017413612032741752,
+      "maxEvent": 32,
+      "fcp": 672,
+      "jsGzip": 103659,
+      "covers": 9,
+      "libraryRequests": 1
+    }
+  ]
+}

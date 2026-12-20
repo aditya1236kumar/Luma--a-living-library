@@ -53,12 +53,17 @@ public class AccountService {
         return roles.findAllByOrderByNameAsc().stream().map(Role::getName).toList();
     }
 
-    @Transactional(readOnly = true)
     public Profile current(Identity identity) {
         if (identity.login().plusSeconds(43200).isBefore(Instant.now())) return null;
-        return users.findById(identity.id())
-                .filter(u -> u.getSessionEpoch() == identity.epoch())
-                .map(this::profile).orElse(null);
+        // One consistent read on every request. Role and epoch changes take effect immediately.
+        return sql.query("""
+                SELECT u.id,u.email,u.display_name,ARRAY(
+                    SELECT r.name FROM user_roles g JOIN roles r ON r.id=g.role_id
+                    WHERE g.user_id=u.id ORDER BY r.name)
+                FROM users u WHERE u.id=? AND u.session_epoch=?
+                """, (rs,i) -> new Profile(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),
+                List.of((String[])rs.getArray(4).getArray())),identity.id(),identity.epoch())
+                .stream().findFirst().orElse(null);
     }
 
     private Profile profile(User user) {

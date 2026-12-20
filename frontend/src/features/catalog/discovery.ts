@@ -12,6 +12,7 @@ export type Edition = {
   archiveId: string | null
 }
 export type Work = {
+  subjects?: string[]
   id: string
   title: string
   authors: string[]
@@ -44,6 +45,8 @@ export function asBook(work: Work, selectedIsbn?: string): Book {
     workId: work.id,
     title: work.title,
     author: work.authors.join(', ') || 'Unknown author',
+    authors: work.authors,
+    subjects: work.subjects,
     isbn: work.edition?.isbn ?? '',
     year: work.year,
     genre: '',
@@ -69,7 +72,10 @@ export function searchParams(params: URLSearchParams) {
 }
 export class DiscoveryError extends Error {}
 export async function discover<T>(path: string, signal: AbortSignal): Promise<ResponseData<T>> {
-  const response = await fetch('/api/v1/' + path, { signal, credentials: 'omit' })
+  const response = await fetch('/api/v1/' + path, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    credentials: 'omit',
+  })
   const json = await response.json().catch(() => null)
   if (!response.ok)
     throw new DiscoveryError(

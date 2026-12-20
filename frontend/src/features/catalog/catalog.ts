@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 
 export type Book = {
+  subjects?: string[]
+  authors?: string[]
   workId?: string
   selectedIsbn?: string
   coverId?: number | null

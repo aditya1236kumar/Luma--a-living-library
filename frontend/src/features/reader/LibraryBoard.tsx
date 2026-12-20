@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Library, LayoutGrid, List, SlidersHorizontal, Heart } from 'lucide-react'
@@ -46,14 +46,24 @@ export function LibraryBoard({ books }: { books: Book[] }) {
       item.shelfIds?.includes(id)
     )
   }
+  const term = useDeferredValue(query.trim().toLowerCase())
+  const searchable = useMemo(
+    () =>
+      new Map(
+        books.map((b) => [
+          bookKey(b),
+          [b.title, b.author, b.isbn, ...(reader.books[bookKey(b)]?.tags ?? [])]
+            .join(' ')
+            .toLowerCase(),
+        ]),
+      ),
+    [books, reader.books],
+  )
   const results = saved.filter(
     (b) =>
       matches(b, active.id) &&
       (!tag || entry(b).tags?.some((t) => t.toLowerCase() === tag)) &&
-      [b.title, b.author, b.isbn, ...(entry(b).tags ?? [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      (!term || searchable.get(bookKey(b))?.includes(term)),
   )
   const page = Math.min(
     Math.max(0, Number.parseInt(params.get('page') ?? '0') || 0),

@@ -1,4 +1,46 @@
 com.luma:luma-api:jar:0.1.0
++- org.springframework.ai:spring-ai-openai:jar:2.0.2:compile
+|  +- org.springframework.ai:spring-ai-model:jar:2.0.2:compile
+|  |  +- org.springframework.ai:spring-ai-commons:jar:2.0.2:compile
+|  |  |  \- com.knuddels:jtokkit:jar:1.1.0:compile
+|  |  +- org.springframework.ai:spring-ai-template-st:jar:2.0.2:compile
+|  |  |  \- org.antlr:ST4:jar:4.3.4:compile
+|  |  |     \- org.antlr:antlr-runtime:jar:3.5.3:compile
+|  |  +- org.springframework:spring-messaging:jar:7.0.12:compile
+|  |  +- io.projectreactor:reactor-core:jar:3.8.10:compile
+|  |  +- org.antlr:antlr4-runtime:jar:4.13.1:compile
+|  |  +- com.github.victools:jsonschema-generator:jar:5.0.0:compile
+|  |  |  +- com.fasterxml:classmate:jar:1.7.3:compile
+|  |  |  \- tools.jackson.core:jackson-core:jar:3.1.9:compile
+|  |  +- com.github.victools:jsonschema-module-jackson:jar:5.0.0:compile
+|  |  +- tools.jackson.core:jackson-databind:jar:3.1.9:compile
+|  |  +- com.github.victools:jsonschema-module-swagger-2:jar:5.0.0:compile
+|  |  \- io.swagger.core.v3:swagger-annotations-jakarta:jar:2.2.38:compile
+|  +- com.openai:openai-java-core:jar:4.80.0:compile
+|  |  +- com.fasterxml.jackson.core:jackson-core:jar:2.21.9:compile
+|  |  +- com.fasterxml.jackson.core:jackson-databind:jar:2.21.9:compile
+|  |  +- io.swagger.core.v3:swagger-annotations:jar:2.2.31:compile
+|  |  +- org.jetbrains.kotlin:kotlin-stdlib-jdk8:jar:2.3.21:compile
+|  |  |  +- org.jetbrains.kotlin:kotlin-stdlib:jar:2.3.21:compile
+|  |  |  |  \- org.jetbrains:annotations:jar:13.0:compile
+|  |  |  \- org.jetbrains.kotlin:kotlin-stdlib-jdk7:jar:2.3.21:compile
+|  |  +- org.jetbrains.kotlin:kotlin-reflect:jar:2.3.21:runtime
+|  |  +- com.fasterxml.jackson.core:jackson-annotations:jar:2.21:compile
+|  |  +- com.fasterxml.jackson.datatype:jackson-datatype-jdk8:jar:2.21.9:runtime
+|  |  +- com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:2.21.9:runtime
+|  |  \- com.fasterxml.jackson.module:jackson-module-kotlin:jar:2.21.9:runtime
+|  +- com.squareup.okhttp3:okhttp:jar:4.12.0:compile
+|  |  \- com.squareup.okio:okio:jar:3.6.0:compile
+|  |     \- com.squareup.okio:okio-jvm:jar:3.6.0:compile
+|  |        \- org.jetbrains.kotlin:kotlin-stdlib-common:jar:1.9.10:compile
+|  +- io.micrometer:micrometer-core:jar:1.17.4:compile
+|  |  +- io.micrometer:micrometer-commons:jar:1.17.4:compile
+|  |  \- org.hdrhistogram:HdrHistogram:jar:2.2.2:runtime
+|  +- io.micrometer:context-propagation:jar:1.2.1:compile
+|  \- org.springframework:spring-context-support:jar:7.0.12:compile
+|     +- org.springframework:spring-beans:jar:7.0.12:compile
+|     \- org.springframework:spring-context:jar:7.0.12:compile
+|        \- org.springframework:spring-expression:jar:7.0.12:compile
 +- org.apache.pdfbox:pdfbox:jar:3.0.8:compile
 |  +- org.apache.pdfbox:pdfbox-io:jar:3.0.8:compile
 |  \- org.apache.pdfbox:fontbox:jar:3.0.8:compile
@@ -50,12 +92,9 @@ com.luma:luma-api:jar:0.1.0
 |  |  \- org.yaml:snakeyaml:jar:2.6:compile
 |  +- org.springframework.boot:spring-boot-security:jar:4.1.4:compile
 |  |  +- org.springframework.boot:spring-boot:jar:4.1.4:compile
-|  |  |  \- org.springframework:spring-context:jar:7.0.12:compile
 |  |  +- org.springframework.security:spring-security-config:jar:7.1.4:compile
 |  |  \- org.springframework.security:spring-security-web:jar:7.1.4:compile
-|  |     \- org.springframework:spring-expression:jar:7.0.12:compile
 |  \- org.springframework:spring-aop:jar:7.0.12:compile
-|     \- org.springframework:spring-beans:jar:7.0.12:compile
 +- org.springframework.boot:spring-boot-starter-security-oauth2-client:jar:4.1.4:compile
 |  +- org.springframework.boot:spring-boot-security-oauth2-client:jar:4.1.4:compile
 |  |  \- org.springframework.security:spring-security-oauth2-client:jar:7.1.4:compile
@@ -70,7 +109,6 @@ com.luma:luma-api:jar:0.1.0
 |     \- com.nimbusds:nimbus-jose-jwt:jar:10.9.1:compile
 +- org.springframework.boot:spring-boot-starter-mail:jar:4.1.4:compile
 |  \- org.springframework.boot:spring-boot-mail:jar:4.1.4:compile
-|     +- org.springframework:spring-context-support:jar:7.0.12:compile
 |     +- jakarta.mail:jakarta.mail-api:jar:2.1.5:compile
 |     \- org.eclipse.angus:angus-mail:jar:2.0.5:runtime
 |        \- org.eclipse.angus:angus-activation:jar:2.0.3:runtime
@@ -91,8 +129,7 @@ com.luma:luma-api:jar:0.1.0
 |  \- org.springframework.boot:spring-boot-validation:jar:4.1.4:compile
 |     +- org.apache.tomcat.embed:tomcat-embed-el:jar:11.0.30:compile
 |     \- org.hibernate.validator:hibernate-validator:jar:9.1.6.Final:compile
-|        +- jakarta.validation:jakarta.validation-api:jar:3.1.1:compile
-|        \- com.fasterxml:classmate:jar:1.7.3:compile
+|        \- jakarta.validation:jakarta.validation-api:jar:3.1.1:compile
 +- org.springframework.boot:spring-boot-starter-data-jpa:jar:4.1.4:compile
 |  +- org.springframework.boot:spring-boot-starter-jdbc:jar:4.1.4:compile
 |  |  \- com.zaxxer:HikariCP:jar:7.0.2:compile
@@ -121,22 +158,15 @@ com.luma:luma-api:jar:0.1.0
 |  |  \- org.springframework.boot:spring-boot-actuator:jar:4.1.4:compile
 |  +- org.springframework.boot:spring-boot-health:jar:4.1.4:compile
 |  +- io.micrometer:micrometer-observation:jar:1.17.4:compile
-|  |  \- io.micrometer:micrometer-commons:jar:1.17.4:compile
 |  \- io.micrometer:micrometer-jakarta9:jar:1.17.4:compile
-|     \- io.micrometer:micrometer-core:jar:1.17.4:compile
-|        \- org.hdrhistogram:HdrHistogram:jar:2.2.2:runtime
 +- org.flywaydb:flyway-database-postgresql:jar:12.4.0:runtime
 |  \- org.flywaydb:flyway-core:jar:12.4.0:compile
-|     \- tools.jackson.core:jackson-databind:jar:3.1.9:compile
-|        +- com.fasterxml.jackson.core:jackson-annotations:jar:2.21:compile
-|        \- tools.jackson.core:jackson-core:jar:3.1.9:compile
 +- org.postgresql:postgresql:jar:42.7.15:runtime
 |  \- org.checkerframework:checker-qual:jar:3.55.1:runtime
 +- org.springdoc:springdoc-openapi-starter-webmvc-ui:jar:3.2.1:compile
 |  +- org.springdoc:springdoc-openapi-starter-webmvc-api:jar:3.2.1:compile
 |  |  +- org.springdoc:springdoc-openapi-starter-common:jar:3.2.1:compile
 |  |  |  +- io.swagger.core.v3:swagger-core:jar:3.0.0:compile
-|  |  |  |  +- io.swagger.core.v3:swagger-annotations:jar:3.0.0:compile
 |  |  |  |  \- io.swagger.core.v3:swagger-models:jar:3.0.0:compile
 |  |  |  +- tools.jackson.dataformat:jackson-dataformat-yaml:jar:3.1.9:compile
 |  |  |  |  \- org.snakeyaml:snakeyaml-engine:jar:3.0.1:compile
@@ -154,8 +184,7 @@ com.luma:luma-api:jar:0.1.0
 |  |  |  \- org.glassfish.jaxb:jaxb-core:jar:4.0.9:runtime
 |  |  |     +- org.glassfish.jaxb:txw2:jar:4.0.9:runtime
 |  |  |     \- com.sun.istack:istack-commons-runtime:jar:4.1.2:runtime
-|  |  +- jakarta.inject:jakarta.inject-api:jar:2.0.1:runtime
-|  |  \- org.antlr:antlr4-runtime:jar:4.13.2:compile
+|  |  \- jakarta.inject:jakarta.inject-api:jar:2.0.1:runtime
 |  \- org.jboss.logging:jboss-logging:jar:3.6.3.Final:compile
 +- org.testcontainers:testcontainers-postgresql:jar:2.0.5:test
 |  \- org.testcontainers:testcontainers-jdbc:jar:2.0.5:test
@@ -165,7 +194,6 @@ com.luma:luma-api:jar:0.1.0
 |           |  +- commons-codec:commons-codec:jar:1.21.0:test
 |           |  \- commons-io:commons-io:jar:2.20.0:test
 |           +- org.rnorth.duct-tape:duct-tape:jar:1.0.8:test
-|           |  \- org.jetbrains:annotations:jar:17.0.0:test
 |           +- com.github.docker-java:docker-java-api:jar:3.7.1:test
 |           \- com.github.docker-java:docker-java-transport-zerodep:jar:3.7.1:test
 |              +- com.github.docker-java:docker-java-transport:jar:3.7.1:test

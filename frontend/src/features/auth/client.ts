@@ -11,6 +11,8 @@ export class ApiError extends Error {
 }
 
 export function messageFor(error: unknown) {
+  if (error instanceof DOMException && error.name === 'TimeoutError')
+    return 'The request timed out. Refresh to check for saved changes.'
   return error instanceof ApiError ? error.message : 'Unable to reach Luma. Please try again.'
 }
 
@@ -39,7 +41,9 @@ export async function api<T = void>(
   const response = await fetch('/api/v1' + path, {
     method,
     headers,
-    signal,
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
+      : AbortSignal.timeout(30000),
     credentials: 'same-origin',
     cache: 'no-store',
     body: body === undefined ? undefined : JSON.stringify(body),

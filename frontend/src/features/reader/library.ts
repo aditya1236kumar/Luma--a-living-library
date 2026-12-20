@@ -24,6 +24,9 @@ export type Details = {
   version?: number
 }
 export type Row = Details & {
+  cursor?: string
+  authors?: string[]
+  subjects?: string[]
   workId?: string
   title: string
   author?: string

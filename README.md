@@ -1,8 +1,14 @@
 # Luma — A Living Library
 
-Luma is a digital library with live [Open Library discovery](docs/discovery.md) and a separate collection of 20 handpicked books. Search titles, authors, subjects or ISBNs. Filter by genre, language or first publication year. Save a work to your library and track your reading as a guest or through a verified account. Signed-in readers can [upload and organize private PDFs and TXT files](docs/ingestion.md) and preview extracted passages. AI answers remain future work.
+Luma is a digital library with live [Open Library discovery](docs/discovery.md) and a separate collection of 20 handpicked books. Search titles, authors, subjects or ISBNs. Filter by genre, language or first publication year. Save a work to your library and track your reading as a guest or through a verified account. Signed-in readers can [upload and organize private PDFs and TXT files](docs/ingestion.md) and preview extracted passages. With [model providers configured](docs/research.md), use [Ask Luma](http://localhost:5173/ask) to ask questions about your own documents, inspect cited pages, compare sources and generate study questions. [Local RAG measurements](docs/evaluation.md) cover a small development dataset.
 
 Signed-in readers can [manage a personal library](docs/library.md), track pages, dates and sessions, and keep private notes, bookmarks, ratings and reviews. Guest shelves stay in the browser.
+
+Signed-in readers can open [Recommendations](http://localhost:5173/recommendations) from Explore or the reader menu. Choose genres and authors, see why each book appears, dismiss titles or reset personalization without clearing the library. See the [ranking algorithm, privacy controls and evaluation](docs/recommendations.md).
+
+Open the [reading dashboard](http://localhost:5173/dashboard) after signing in. Track minutes, pages, books and streaks, set daily, monthly and annual goals, and inspect your activity calendar. [Reading analytics](docs/analytics.md) explains the measurements, date boundaries and achievements.
+
+See [Performance and reliability](PERFORMANCE.md) for the local benchmark results, reproduction commands, cache behavior, queue limits and operational checks.
 
 ## Try the frontend
 

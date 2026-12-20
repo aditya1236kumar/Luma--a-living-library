@@ -45,6 +45,16 @@ public class WorkImport {
                 work.year(), work.coverId());
         if (inserted.isEmpty()) return;
         UUID id = inserted.getFirst();
+        // Stable insertion order avoids lock inversions across concurrent imports.
+        for (String subject : work.subjects().stream().filter(s -> s.length() <= 100 && !s.isBlank()
+                && s.chars().noneMatch(Character::isISOControl)).sorted(String.CASE_INSENSITIVE_ORDER).toList()) {
+            sql.update("INSERT INTO categories(name) VALUES (?) ON CONFLICT DO NOTHING", subject);
+            sql.update("""
+                    INSERT INTO book_categories(book_id,category_id)
+                    SELECT ?,id FROM categories WHERE lower(btrim(name))=lower(btrim(?))
+                    ON CONFLICT DO NOTHING
+                    """, id, subject);
+        }
         for (int i = 0; i < work.authors().size(); i++) {
             var authorKey = i < work.authorKeys().size() ? work.authorKeys().get(i) : null;
             UUID author = sql.queryForObject("""

@@ -21,7 +21,7 @@ docker compose exec db psql -U luma -d luma -c "SELECT extversion FROM pg_extens
 Invoke-RestMethod http://localhost:8081/api/v1/health
 ```
 
-Expect successful versions 1 through 9, a vector extension version and health `UP`. Flyway supplies USER and ADMIN plus bibliographic metadata for the 20 curated editions. It creates no reader accounts.
+Expect successful versions 1 through 10, a vector extension version and health `UP`. Flyway supplies USER and ADMIN plus bibliographic metadata for the 20 curated editions. It creates no reader accounts.
 
 ### Optional local fixture
 
@@ -58,8 +58,15 @@ For a **disposable native PostgreSQL instance only**, install the vector extensi
 | V7 | Optional cover IDs and unique Open Library author identifiers for saved works |
 | V8 | Extend progress, add reading tags, work bookmarks and a saved layout preference |
 | V9 | Owner-scoped checksums, ingestion leases, folder and page metadata, and a durable object deletion queue |
+| V10 | Model-specific index jobs, AI usage counters, chat citations, turn metrics and source deletion trigger |
+| V11 | Per-reader history switch and author, genre and dismissal records |
+| V12 | Optional session page counts, recurring minute and page targets and missing editorial catalog metadata |
 
-For an existing V1 database, back it up and apply V2–V9 in order through Flyway. Keep applied files immutable. Add corrective migrations for changes and test restore before a production rollout. Flyway clean is disabled. Reverting the application leaves the additional tables in place.
+For an existing V1 database, back it up and apply V2–V12 in order through Flyway. Keep applied files immutable. Add corrective migrations for changes and test restore before a production rollout. Flyway clean is disabled. Reverting the application leaves the additional tables in place.
+
+[Reading analytics](docs/analytics.md) uses optional `users.daily_minutes` and `users.monthly_pages` for recurring targets and the existing unique `reading_goals(user_id,goal_year)` for annual book challenges. Unknown `reading_sessions.pages_read` values remain null. PostgreSQL merges overlapping session ranges per reader before the calendar splits them at local day boundaries. Achievements are derived from current records.
+
+[Personalization](docs/recommendations.md) uses `users.use_reading_history` and `recommendation_choices`. A case-insensitive unique index handles repeat choices per reader and kind. Updates serialize on the reader row. Account deletion cascades to all choices. Reset clears them and disables history without touching progress. Existing records retain their original catalog metadata. New external imports attach available subjects through `book_categories`.
 
 ## Entity relationships
 
@@ -89,6 +96,7 @@ erDiagram
     book_editions |o--o{ bookmarks : locates
     books |o--o{ bookmarks : locates
     reading_progress ||--o{ reading_tags : labels
+    users ||--o{ recommendation_choices : configures
     users ||--o{ notes : writes
     books ||--o{ notes : concerns
     users ||--o{ reading_goals : sets
@@ -96,6 +104,11 @@ erDiagram
     documents ||--o{ document_chunks : contains
     document_chunks ||--o{ chunk_embeddings : represents
     embedding_models ||--o{ chunk_embeddings : produces
+    embedding_models ||--o{ research_jobs : identifies
+    documents ||--o{ research_jobs : indexes
+    users ||--o{ research_usage : incurs
+    chat_messages ||--o{ chat_citations : cites
+    document_chunks ||--o{ chat_citations : supports
     users ||--o{ chat_conversations : owns
     chat_conversations ||--o{ chat_messages : contains
     chat_conversations ||--o{ conversation_documents : scopes
@@ -117,7 +130,7 @@ First normal form keeps authors and categories as individual rows instead of com
 
 ### Lifecycle and rights
 
-Deleting a reader cascades to their private records, contributions and role assignments. Deleting progress removes its sessions and tags. The library removal service also deletes the reader’s shelf assignments, feedback, notes and bookmarks for that work. A book with dependent reader references is protected from deletion. Deleting a document removes its chunks, embeddings and conversation links. Deleting a conversation removes messages and links while preserving the documents. File deletion is retried after commit. Existing chat excerpts would require a separate retention policy.
+Deleting a reader cascades to their private records, contributions and role assignments. Deleting progress removes its sessions and tags. The library removal service also deletes the reader’s shelf assignments, feedback, notes and bookmarks for that work. A book with dependent reader references is protected from deletion. Deleting a document removes its chunks, embeddings and conversation links. Deleting a conversation removes messages and links while preserving the documents. File deletion is retried after commit. The V10 trigger deletes linked conversations before removing the document, so excerpts and answers cannot survive source deletion.
 
 The catalog stores metadata only. Documents identify private objects by a unique storage key and record size, processing state and a required rights basis (`OWNED`, `LICENSED` or `PUBLIC_DOMAIN`). Chunks contain up to 16,000 characters each with a positive, ordered page range. These constraints cannot establish permission. Uploaders declare rights before processing. The [ingestion pipeline](docs/ingestion.md) stores SHA-256 digests unique per owner. TTL-based leases and a token gate publication. Work status belongs to the document and chunks inherit ownership through its ID. The independent `document_file_deletions` queue retains only cleanup metadata and the generated storage key after a delete, including user cascades.
 
@@ -135,7 +148,7 @@ Leave `EMBEDDING_MODEL` empty and `EMBEDDING_DIMENSIONS=0` to disable writes. To
 
 [EmbeddingService](backend/src/main/java/com/luma/documents/EmbeddingService.java) accepts an already computed vector. It verifies the length and chunk owner, registers a model on first use and rejects a different size for an existing key. Keep slow provider calls outside this transaction. Each chunk can have one vector per model.
 
-PostgreSQL computes `dimensions` using `vector_dims(embedding)`. The foreign key from `(model_id, dimensions)` to `embedding_models` rejects mismatches independently of Java. This allows a new model to be backfilled alongside an old one. Future retrieval must isolate the owner and exact model before ranking. Benchmark relevance before switching over and retain the previous vectors for rollback. No model provider, retrieval query or similarity index is currently enabled.
+PostgreSQL computes `dimensions` using `vector_dims(embedding)`. The foreign key from `(model_id, dimensions)` to `embedding_models` rejects mismatches independently of Java. This allows a new model to be backfilled alongside an old one. The [research service](docs/research.md) isolates the owner, selected documents and exact model before ranking. Benchmark relevance before switching over and retain the previous vectors for rollback. Exact cosine retrieval runs when AI is enabled. No approximate similarity index is required for the scoped queries.
 
 ## Indexing and performance
 

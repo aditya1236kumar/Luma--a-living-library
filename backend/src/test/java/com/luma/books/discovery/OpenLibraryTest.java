@@ -65,7 +65,7 @@ class OpenLibraryTest {
     void truthfulCountsAndBoundedPageWithEscapesAndSparseAuthors() {
         replies.add(new Reply(200, """
                 {"numFound":73, "numFoundExact":true, "docs": [
-                  {"key":"/works/OL1W", "title":"Test \\"quote\\"","author_name":["A","B"]},
+                  {"key":"/works/OL1W", "title":"Test \\"quote\\"","author_name":["A","B"],"subject":["Fantasy","Fantasy",null]},
                   {"key":"OL2W","title":"Second"},
                   {"key":"OL3W","title":"Excess"}]}
                 """,0));
@@ -77,6 +77,7 @@ class OpenLibraryTest {
         assertThat(result.data().returned()).isEqualTo(2);
         assertThat(result.data().hasNext()).isTrue();
         assertThat(result.data().books().getFirst().authors()).containsExactly("A","B");
+        assertThat(result.data().books().getFirst().subjects()).containsExactly("Fantasy");
         assertThat(result.data().books().getFirst().title()).contains("\"quote\"");
         assertThat(result.data().books().getLast().authors()).isEmpty();
         assertThat(catalog.search(q).cached()).isTrue();

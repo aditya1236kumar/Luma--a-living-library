@@ -33,15 +33,19 @@ class PersonalLibraryController {
             @RequestParam(required=false) ReadingProgress.Status status,
             @RequestParam(required=false) UUID shelf,
             @RequestParam(defaultValue="") @Size(max=40) String tag,
-            @RequestParam(defaultValue="false") boolean favorites) {
-        return library.entries(user.id(), page, size, q, status, shelf, tag, favorites);
+            @RequestParam(defaultValue="false") boolean favorites,
+            @RequestParam(required=false) UUID after,
+            @RequestParam(defaultValue="false") boolean editionsOnly) {
+        if (after != null && page != 0) throw new com.luma.auth.AccountProblem(HttpStatus.BAD_REQUEST,
+                "Use a cursor or a page number, not both.");
+        return library.entries(user.id(), page, size, q, status, shelf, tag, favorites, after, editionsOnly);
     }
 
     @PutMapping("/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void save(@AuthenticationPrincipal Profile user, @PathVariable String key,
-              @Valid @RequestBody LibraryUpdate body) {
-        body.check();
+              @RequestParam(defaultValue="UTC") String zone, @Valid @RequestBody LibraryUpdate body) {
+        body.check(java.time.LocalDate.now(com.luma.common.ReaderTime.zone(zone)));
         if (provider.validId(key) && body.version() == null) importer.ensureKnown(key);
         library.save(user.id(), key, body);
     }

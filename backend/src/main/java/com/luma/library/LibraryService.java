@@ -37,40 +37,56 @@ class LibraryService {
     record Entry(String isbn, String status, int percent, long version, String workId, String title,
                  String author, Integer year, Integer coverId, boolean favorite, Integer currentPage,
                  Integer totalPages, LocalDate startedOn, LocalDate completedOn, Integer rating,
-                 String review, UUID[] shelfIds, String[] tags) {}
+                 String review, UUID[] shelfIds, String[] tags, String[] authors, String[] subjects, UUID cursor) {}
 
     @Transactional(readOnly = true)
     public List<Entry> entries(UUID user, int page, int size, String q, ReadingProgress.Status status,
-                               UUID shelf, String tag, boolean favorites) {
+                               UUID shelf, String tag, boolean favorites, UUID after, boolean editionsOnly) {
         String state = status == null ? "" : status.name();
         return sql.query("""
-                SELECT e.isbn,p.status,p.percent,p.version,b.external_id,b.title,credits.names,
-                       b.first_published_year,b.cover_id,p.favorite,p.current_page,p.total_pages,
-                       p.started_on,p.completed_on,r.stars,v.body,
-                       ARRAY(SELECT s.id FROM bookshelves s JOIN bookshelf_items i ON s.id=i.bookshelf_id
-                             WHERE i.book_id=p.book_id AND s.user_id=p.user_id ORDER BY s.id),
-                       ARRAY(SELECT label FROM reading_tags WHERE progress_id=p.id ORDER BY lower(label))
-                FROM reading_progress p JOIN books b ON b.id=p.book_id
-                LEFT JOIN LATERAL (SELECT isbn FROM book_editions WHERE book_id=b.id ORDER BY isbn LIMIT 1) e ON true
-                LEFT JOIN LATERAL (SELECT string_agg(a.name, ', ' ORDER BY ba.credit_order) AS names
-                      FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id) credits ON true
-                LEFT JOIN ratings r ON r.book_id=p.book_id AND r.user_id=p.user_id
-                LEFT JOIN reviews v ON v.book_id=p.book_id AND v.user_id=p.user_id
+                WITH selected AS MATERIALIZED (
+                SELECT p.* FROM reading_progress p
                 WHERE p.user_id=? AND (?='' OR p.status=?) AND (NOT ? OR p.favorite)
                   AND (?::uuid IS NULL OR EXISTS (SELECT 1 FROM bookshelf_items i JOIN bookshelves s
                        ON i.bookshelf_id=s.id WHERE s.user_id=p.user_id AND s.id=? AND i.book_id=p.book_id))
                   AND (?='' OR EXISTS (SELECT 1 FROM reading_tags t
                        WHERE t.progress_id=p.id AND lower(t.label)=lower(?)))
-                  AND strpos(lower(concat_ws(' ',b.title,credits.names,e.isbn)),lower(?))>0
+                  AND (?::uuid IS NULL OR p.id>?)
+                  AND (NOT ? OR EXISTS (SELECT FROM book_editions WHERE book_id=p.book_id))
+                  AND (?='' OR EXISTS (
+                      SELECT FROM books b WHERE b.id=p.book_id AND
+                      strpos(lower(concat_ws(' ',b.title,
+                        (SELECT string_agg(a.name, ', ' ORDER BY ba.credit_order)
+                         FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id),
+                        (SELECT min(isbn) FROM book_editions WHERE book_id=b.id))),lower(?))>0))
                 ORDER BY p.id LIMIT ? OFFSET ?
+                )
+                SELECT e.isbn,p.status,p.percent,p.version,b.external_id,b.title,credits.names,
+                       b.first_published_year,b.cover_id,p.favorite,p.current_page,p.total_pages,
+                       p.started_on,p.completed_on,r.stars,v.body,
+                       ARRAY(SELECT s.id FROM bookshelves s JOIN bookshelf_items i ON s.id=i.bookshelf_id
+                             WHERE i.book_id=p.book_id AND s.user_id=p.user_id ORDER BY s.id),
+                       ARRAY(SELECT label FROM reading_tags WHERE progress_id=p.id ORDER BY lower(label)),
+                       ARRAY(SELECT a.name FROM book_authors ba JOIN authors a ON a.id=ba.author_id
+                             WHERE ba.book_id=b.id ORDER BY ba.credit_order),
+                       ARRAY(SELECT c.name FROM book_categories bc JOIN categories c ON c.id=bc.category_id
+                             WHERE bc.book_id=b.id ORDER BY c.name),p.id
+                FROM selected p JOIN books b ON b.id=p.book_id
+                LEFT JOIN LATERAL (SELECT isbn FROM book_editions WHERE book_id=b.id ORDER BY isbn LIMIT 1) e ON true
+                LEFT JOIN LATERAL (SELECT string_agg(a.name, ', ' ORDER BY ba.credit_order) AS names
+                      FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id) credits ON true
+                LEFT JOIN ratings r ON r.book_id=p.book_id AND r.user_id=p.user_id
+                LEFT JOIN reviews v ON v.book_id=p.book_id AND v.user_id=p.user_id
+                ORDER BY p.id
                 """, (rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), rs.getString(7),
                         rs.getObject(8, Integer.class), rs.getObject(9, Integer.class), rs.getBoolean(10),
                         rs.getObject(11, Integer.class), rs.getObject(12, Integer.class),
                         rs.getObject(13, LocalDate.class), rs.getObject(14, LocalDate.class),
                         rs.getObject(15, Integer.class), rs.getString(16),
-                        (UUID[]) rs.getArray(17).getArray(), (String[]) rs.getArray(18).getArray()),
-                user, state, state, favorites, shelf, shelf, tag.strip(), tag.strip(), q.strip(), size, page * size);
+                        (UUID[]) rs.getArray(17).getArray(), (String[]) rs.getArray(18).getArray(),
+                        (String[]) rs.getArray(19).getArray(), (String[]) rs.getArray(20).getArray(),rs.getObject(21,UUID.class)),
+                user, state, state, favorites, shelf, shelf, tag.strip(), tag.strip(), after, after, editionsOnly, q.strip(), q.strip(), size, page * size);
     }
 
     @Transactional(readOnly = true)

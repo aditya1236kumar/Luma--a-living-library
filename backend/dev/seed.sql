@@ -29,11 +29,12 @@ ON CONFLICT (book_id, author_id) DO NOTHING;
 
 INSERT INTO categories (id, name) VALUES
     ('00000000-0000-4000-8000-000000000006', 'Science fiction')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
-INSERT INTO book_categories (book_id, category_id) VALUES
-    ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000006'),
-    ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000006')
+INSERT INTO book_categories (book_id, category_id)
+SELECT b.id, c.id FROM books b CROSS JOIN categories c
+WHERE b.id IN ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003')
+  AND lower(btrim(c.name))='science fiction'
 ON CONFLICT (book_id, category_id) DO NOTHING;
 
 INSERT INTO bookshelves (id, user_id, name) VALUES

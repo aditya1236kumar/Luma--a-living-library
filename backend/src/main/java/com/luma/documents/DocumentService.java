@@ -78,7 +78,9 @@ class DocumentService {
     public View upload(UUID user, MultipartFile file, Document.RightsBasis rights, String folder) {
         var upload = UploadValidation.validate(file, settings.maxBytes());
         UUID key = UUID.randomUUID();
-        UUID id = sql.query("""
+        UUID id = tx.execute(reservation -> {
+            com.luma.common.WorkCapacity.document(sql,user);
+            return sql.query("""
                 INSERT INTO documents(user_id,display_name,format,size_bytes,storage_key,checksum,
                     rights_basis,folder,status,available_at)
                 VALUES (?,?,?,?,?,?,?,?,'UPLOADING',now()+interval '5 minutes')
@@ -86,6 +88,7 @@ class DocumentService {
                 """, (rs,i) -> rs.getObject(1, UUID.class), user, upload.name(), upload.format(),
                 upload.bytes().length, key.toString(), upload.checksum(), rights.name(), folder(folder))
                 .stream().findFirst().orElseThrow(() -> conflict("This file is already in your documents."));
+        });
         try {
             return tx.execute(status -> {
                 // Serialize file creation with account deletion and the abandoned upload sweeper.
@@ -117,6 +120,7 @@ class DocumentService {
 
     @Transactional
     public View retry(UUID user, UUID id, long version) {
+        com.luma.common.WorkCapacity.document(sql,user);
         int changed = sql.update("""
                 UPDATE documents SET status='PENDING',lease=NULL,available_at=now(),attempts=0,failure_code=NULL
                 WHERE id=? AND user_id=? AND version=? AND status='FAILED' AND failure_code='PROCESSING_ERROR'

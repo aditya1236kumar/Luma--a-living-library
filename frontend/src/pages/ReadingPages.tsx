@@ -8,6 +8,7 @@ import { BookGrid, Catalog } from '../features/catalog/Books'
 import { useSession } from '../features/auth/SessionProvider'
 import { useReader } from '../features/reader/ReaderProvider'
 import { shelves } from '../features/reader/reader'
+import { Analytics } from '../features/analytics/Analytics'
 
 export function LibraryPage() {
   const { libraryPending, libraryFailed } = useReader()
@@ -78,6 +79,7 @@ export function DashboardPage() {
           My library <ArrowRight size={17} />
         </Link>
       </Heading>
+      {user && <Analytics owner={user.id} />}
       <Catalog library>
         {(books) => {
           const onShelf = (s: string) => books.filter((b) => reader.books[bookKey(b)]?.shelf === s)
@@ -97,7 +99,12 @@ export function DashboardPage() {
                 <section className="section">
                   <h2>In progress</h2>
                   <p>Use the bookmark to update your progress.</p>
-                  <BookGrid books={reading} progress />
+                  <BookGrid books={reading.slice(0, 12)} progress />
+                  {reading.length > 12 && (
+                    <Link className="text-link" to="/library?shelf=Reading">
+                      View all {reading.length} in progress
+                    </Link>
+                  )}
                 </section>
               ) : (
                 <Empty icon={BookOpen} title="What are you reading?">

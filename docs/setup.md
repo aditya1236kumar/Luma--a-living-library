@@ -20,9 +20,9 @@ Compose, Vite and Spring's development profile share the root `.env`. Use one un
 | `SPRING_PROFILES_ACTIVE` | `dev` by default | Set in the process environment before startup. The production profile skips the local configuration file. |
 | `DB_URL` | Required in `prod` | Full PostgreSQL JDBC URL with the deployment's TLS settings |
 
-Set `EMBEDDING_MODEL` and `EMBEDDING_DIMENSIONS` together to configure future vector writes. The defaults leave embeddings disabled. See [database configuration and verification](../DATABASE.md).
+Set `EMBEDDING_MODEL` and `EMBEDDING_DIMENSIONS` together to configure vector writes. The defaults leave embeddings disabled. Follow [Ask Luma setup](research.md) to opt into model calls. See [database configuration and verification](../DATABASE.md).
 
-Use `docker compose config --quiet` to validate configuration without printing interpolated secrets. Use `docker compose ps` and `docker compose logs --tail 50 db` for startup diagnostics. Docker creates the local role with initialization privileges. For production, provision pgvector in advance with a database administrator and use appropriate migration and application roles. Flyway runs V1–V9. Hibernate validates mappings and never creates tables.
+Use `docker compose config --quiet` to validate configuration without printing interpolated secrets. Use `docker compose ps` and `docker compose logs --tail 50 db` for startup diagnostics. Docker creates the local role with initialization privileges. For production, provision pgvector in advance with a database administrator and use appropriate migration and application roles. Flyway runs V1–V10. Hibernate validates mappings and never creates tables.
 
 Live search uses server-side outbound HTTPS. See [discovery configuration](discovery.md) for the operator contact, request deadlines, retries, cache lifetime and provider policy. The isolated catalog tests do not require Docker.
 
@@ -59,6 +59,8 @@ curl.exe -i http://localhost:5173/api/v1/health
 Readiness should move from 200 UP to 503 DOWN and back to 200 UP. Liveness should stay 200. A 502 means the proxy cannot reach the API. Check the Spring startup log and proxy target. If the first startup fails before Flyway completes, fix the database connection and restart the API. Keep the named volume when stopping services. `docker compose down` removes the local containers and network but retains the named volume.
 
 ## API behavior
+
+[Performance measurements](../PERFORMANCE.md) include timeouts, health checks and operational limits. A signed-in administrator can inspect `/actuator/metrics` on the backend origin. Access for ordinary readers is denied.
 
 The React status query requests `GET /api/v1/health` through the Vite proxy. Spring reads the Actuator readiness group, which includes application readiness and the JDBC health contributor. It returns only `status` and prevents caching. The frontend checks both HTTP status and JSON and cancels stale requests. The separate `/actuator/health/liveness` probe prevents a database outage from being mistaken for a dead Java process.
 

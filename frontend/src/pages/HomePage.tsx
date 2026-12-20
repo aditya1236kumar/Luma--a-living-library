@@ -1,9 +1,15 @@
+import { preload } from 'react-dom'
+import { useReader } from '../features/reader/ReaderProvider'
+import day from '../assets/reading-valley.webp'
+import night from '../assets/moonlit-valley.webp'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { Catalog, Shelf } from '../features/catalog/Books'
 import { SearchBox } from '../features/catalog/SearchBox'
 
 export function HomePage() {
+  const { reader } = useReader()
+  preload(reader.theme === 'dark' ? night : day, { as: 'image', fetchPriority: 'high' })
   return (
     <>
       <section className="hero">

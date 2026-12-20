@@ -1,2 +1,2 @@
-/** Reader goals for each calendar year. */
+/** Owner-scoped reading history, calendar goals and achievements. */
 package com.luma.analytics;

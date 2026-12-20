@@ -1,0 +1,131 @@
+.research-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 27%) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: start;
+}
+.research-layout aside {
+  padding: 20px;
+  background: var(--soft);
+  border-radius: 18px;
+}
+.research-layout aside h2 {
+  margin: 24px 0 8px;
+  font-size: 1.34rem;
+}
+.research-layout aside p,
+.research-layout small {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.source-pick {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  cursor: pointer;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.source-pick input {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.source-pick small {
+  display: block;
+  margin-top: 2px;
+}
+.chat-link {
+  display: block;
+  text-align: left;
+  padding: 10px;
+  width: 100%;
+  border-radius: 8px;
+}
+.chat-link:hover,
+.chat-link[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--pine);
+}
+.research-layout > section,
+.research-layout aside,
+.research-layout form {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.research-layout .empty {
+  margin: 0;
+}
+.research-layout .question-turn {
+  background: var(--soft);
+  border-radius: 15px 15px 0 15px;
+  padding: 14px 20px;
+  margin: 30px 0 20px auto;
+  width: fit-content;
+  max-width: 90%;
+}
+.research-layout .answer-turn {
+  display: grid;
+  gap: 14px;
+  padding: 16px 0;
+}
+.answer-turn p,
+.question-turn p {
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+.answer-turn p {
+  font-family: Serif, serif;
+  font-size: 1.16rem;
+  line-height: 1.7;
+}
+.cite-link {
+  color: var(--pine);
+  font-family: inherit;
+  text-decoration: underline;
+  font-size: 0.95em;
+  padding-inline: 3px;
+}
+.source-chip {
+  font-size: 0.86rem;
+  color: var(--pine);
+  background: var(--soft);
+  padding: 9px 14px;
+  border-radius: 10px;
+  max-width: 100%;
+  text-align: left;
+}
+.source-chip:hover {
+  text-decoration: underline;
+}
+.research-form {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  display: grid;
+  gap: 16px;
+}
+.research-form .field {
+  resize: vertical;
+  margin-bottom: 0;
+}
+.research-form .pill {
+  padding: 9px 13px;
+}
+.research-form .row {
+  gap: 8px;
+}
+@media (max-width: 800px) {
+  .research-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .research-layout aside {
+    max-height: 45vh;
+    overflow: auto;
+  }
+  .research-layout .empty {
+    padding-block: 22px;
+  }
+  .research-layout aside h2 {
+    margin-top: 16px;
+  }
+}

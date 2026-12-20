@@ -7,7 +7,8 @@ Sign in, open a book in Explore or Collection and select the bookmark. Choose a 
 - A reader has one progress record per work, even if two ISBNs refer to that work. A work can belong to several custom shelves. Deleting a custom shelf removes only its memberships. Removing a book explicitly deletes the reader’s progress, memberships, journal, tags, rating and review in one transaction. Other readers and shared catalog metadata remain intact.
 - Want to Read requires 0%, Currently Reading, On Hold and Dropped allow 0–99%, and Completed requires 100%. Favorites is an independent filter. The default shelves are computed from these fields, so new users need no seed rows.
 - Enter a percentage or a page pair. The reader supplies the length of their copy. With pages, use `floor(100 × currentPage / totalPages)`. A partial last page never rounds to 100%. Enter the last page by selecting Completed. Unknown dates stay empty. Start and completion must be in order and in the past or today. Only completed books accept a completion date.
-- A session records the actual start and end, independently of pages. The browser converts local times to instants. There is no running timer or inferred reading time. A rating is 1–5 stars. Reviews and notes are private.
+- A session records its actual start and end, with an optional positive page count. The browser converts local times to instants. There is no running timer or inferred reading time. The [dashboard](analytics.md) uses these intervals and explicit page counts. A rating is 1–5 stars. Reviews and notes are private.
+- Library saves accept the browser’s IANA region in the `zone` query parameter for local date validation. It defaults to UTC.
 - Guests keep basic shelves and percentage in this browser. Sign in to use the full library. Guest records stay separate. Account data lives in PostgreSQL. TanStack Query stores signed-in results in memory under the reader’s ID. An optimistic edit temporarily updates that cache. Failed edits restore the snapshot unless a newer value replaced it or logout cleared the cache. The client then refreshes the query.
 
 ## HTTP contract
@@ -16,7 +17,7 @@ All paths below are relative to `/api/v1/me/library` and require an [authenticat
 
 | Method and path | Behavior |
 | --- | --- |
-| `GET /` (base path without trailing slash) | Array ordered by progress ID. Optional `q` searches title, author or ISBN. Combine `status`, `shelf` (UUID), `tag` and `favorites=true`. Pages are zero-based. Default size 100, maximum 100. |
+| `GET /` (base path without trailing slash) | Array ordered by progress ID. Optional `q` searches title, author or ISBN. Combine `status`, `shelf` (UUID), `tag` and `favorites=true`. Pages are zero-based. Default size 100, maximum 100. For cursor paging use the last row’s `cursor` as `after` with page zero. Use `editionsOnly=true` to select works with local editions. The curated routes use this smaller scope. |
 | `PUT /{key}` | Create without `version`. Replace reading details using the returned version for edits. Success returns 204. |
 | `DELETE /{key}?version=N` | Remove the book and its private data. |
 | `GET /organization` | Custom shelves with IDs and versions plus the reader’s layout. |
@@ -24,7 +25,7 @@ All paths below are relative to `/api/v1/me/library` and require an [authenticat
 | `POST /shelves` | Create with `{"name":"Weekend"}`. Names are unique per reader ignoring case and surrounding spaces. Default names are reserved. |
 | `PUT /shelves/{id}?version=N`, `DELETE /shelves/{id}?version=N` | Rename using the same name payload, or delete. |
 | `GET /{key}/journal/{kind}` | Array with `page` and `size`, default 20 and maximum 100. |
-| `POST /{key}/journal/{kind}` | Create one entry. For `notes` send `body`, for `bookmarks` send `pageNumber` and for `sessions` send ISO instants `startedAt` and `endedAt`. |
+| `POST /{key}/journal/{kind}` | Create one entry. For `notes` send `body`, for `bookmarks` send `pageNumber` and for `sessions` send ISO instants `startedAt` and `endedAt` with optional `pagesRead`. |
 | `PUT /{key}/journal/{kind}/{id}?version=N`, `DELETE /{key}/journal/{kind}/{id}?version=N` | Edit or delete an owned entry. |
 
 Example initial save for `PUT /api/v1/me/library/9780441172719` with an illustrative reader-supplied page count

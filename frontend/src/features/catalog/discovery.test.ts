@@ -23,7 +23,8 @@ it('passes the cancellation signal and never substitutes curated books for failu
   const request = vi.fn().mockResolvedValue(Response.json({ detail: 'Timeout' }, { status: 504 }))
   vi.stubGlobal('fetch', request)
   await expect(discover('books?q=a', controller.signal)).rejects.toThrow('Timeout')
-  expect(request.mock.calls[0][1].signal).toBe(controller.signal)
+  controller.abort()
+  expect(request.mock.calls[0][1].signal.aborted).toBe(true)
 })
 it('separates editions, filters and external reading links from untrusted input', () => {
   expect(readingUrl('../elsewhere')).toBeNull()

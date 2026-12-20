@@ -180,6 +180,9 @@ export function ExplorePage() {
             <option value="oldest">Oldest first</option>
           </Select>
         )}
+        <Link className="text-link" to="/recommendations">
+          Recommended for You
+        </Link>
         {!params.size && (
           <Link className="text-link" to="/collection">
             Curated collection

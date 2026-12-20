@@ -20,9 +20,16 @@ public class CatalogService {
 
     CatalogService(BookProvider provider, CatalogOptions options) {
         this.provider = provider;
-        searches = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(options.cacheTtl()).build();
-        details = Caffeine.newBuilder().maximumSize(512).expireAfterWrite(options.cacheTtl()).build();
-        known = Caffeine.newBuilder().maximumSize(1500).expireAfterWrite(options.cacheTtl()).build();
+        searches = Caffeine.newBuilder().recordStats().maximumSize(256).expireAfterWrite(options.cacheTtl()).build();
+        details = Caffeine.newBuilder().recordStats().maximumSize(512).expireAfterWrite(options.cacheTtl()).build();
+        known = Caffeine.newBuilder().recordStats().maximumSize(1500).expireAfterWrite(options.cacheTtl()).build();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void metrics(io.micrometer.core.instrument.MeterRegistry registry) {
+        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, searches, "catalog.search");
+        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, details, "catalog.details");
+        io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics.monitor(registry, known, "catalog.works");
     }
 
     public record Response<T>(String provider, boolean cached, T data) {}

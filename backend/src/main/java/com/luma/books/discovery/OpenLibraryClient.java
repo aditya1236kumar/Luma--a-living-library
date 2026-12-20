@@ -83,7 +83,7 @@ final class OpenLibraryClient {
 
     private HttpResponse<byte[]> fetch(HttpRequest request)
             throws InterruptedException, ExecutionException, TimeoutException {
-        var response = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+        var response = http.sendAsync(request, HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), 4_000_000L));
         try {
             return response.get(options.requestTimeout().toMillis(), TimeUnit.MILLISECONDS);
         } finally {
