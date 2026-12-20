@@ -22,7 +22,7 @@ Use `SPRING_PROFILES_ACTIVE=prod` with [the production database settings](setup.
 | `MAIL_FROM` | Verified transactional sender address |
 | `SMTP_HOST`, `SMTP_PORT` | Provider's authenticated STARTTLS host and submission port, default 587 in production |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Dedicated SMTP credentials with sending permission |
-| `CORS_ALLOWED_ORIGINS` | Empty for same-origin hosting. Only specify exact trusted origins when necessary. |
+| `CORS_ALLOWED_ORIGINS` | The production profile uses APP_ORIGIN as its sole trusted origin. Development permits explicit origins. |
 
 Production requires SMTP authentication, STARTTLS and server identity checks. Verify the sender domain with the provider and follow its SPF, DKIM and DMARC setup. Turn off click tracking for account mail. Exercise verification, reset and deletion with a controlled staging mailbox before release. The server constructs links from `APP_ORIGIN`, never from request headers.
 

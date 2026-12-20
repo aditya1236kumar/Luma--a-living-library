@@ -1,0 +1,19 @@
+{
+	admin off
+	default_bind {$LISTEN_IP:0.0.0.0}
+	auto_https disable_redirects
+	skip_install_trust
+	http_port 8080
+	https_port 8443
+	grace_period 45s
+}
+import routes.caddy
+
+https://{$LUMA_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	import luma
+}
+
+http://{$LUMA_DOMAIN}:8080 {
+	redir https://{$LUMA_DOMAIN}{uri} 308
+}

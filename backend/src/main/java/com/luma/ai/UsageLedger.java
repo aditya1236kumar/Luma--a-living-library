@@ -11,10 +11,19 @@ import org.springframework.transaction.annotation.Transactional;
 class UsageLedger {
     private final JdbcTemplate sql;
     private final ResearchSettings settings;
+    private final int globalQuestions;
+    private final int globalChunks;
 
-    UsageLedger(JdbcTemplate sql, ResearchSettings settings) {
+    UsageLedger(JdbcTemplate sql, ResearchSettings settings,
+            @org.springframework.beans.factory.annotation.Value("${luma.research.global-questions}") int globalQuestions,
+            @org.springframework.beans.factory.annotation.Value("${luma.research.global-chunks}") int globalChunks) {
         this.sql = sql;
         this.settings = settings;
+        if (globalQuestions < 0 || globalChunks < 0) {
+            throw new IllegalArgumentException("Daily AI budgets cannot be negative");
+        }
+        this.globalQuestions = globalQuestions;
+        this.globalChunks = globalChunks;
     }
 
     private static final String USED = """
@@ -32,6 +41,17 @@ class UsageLedger {
         int max = operation.equals("ASK") ? settings.dailyQuestions() : settings.dailyChunks();
         if (used(owner,operation) >= max) {
             throw new AccountProblem(HttpStatus.TOO_MANY_REQUESTS,"Daily AI limit reached. Resets at midnight UTC.");
+        }
+        int cap = operation.equals("ASK") ? globalQuestions : globalChunks;
+        // The unique key serializes competing servers, even on the first call of the day.
+        if (cap == 0 || sql.update("""
+                INSERT INTO ai_daily_budget(usage_day,operation,units)
+                VALUES ((now() AT TIME ZONE 'UTC')::date,?,1)
+                ON CONFLICT (usage_day,operation) DO UPDATE SET units=ai_daily_budget.units+1
+                WHERE ai_daily_budget.units < ?
+                """, operation, cap) == 0) {
+            throw new AccountProblem(HttpStatus.TOO_MANY_REQUESTS,
+                    "Daily service AI budget reached. Resets at midnight UTC.");
         }
         return sql.queryForObject("""
                 INSERT INTO research_usage(user_id,operation,model_key,units) VALUES (?,?,?,1) RETURNING id

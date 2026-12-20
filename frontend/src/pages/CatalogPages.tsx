@@ -55,7 +55,10 @@ function DiscoverResults({ params }: { params: URLSearchParams }) {
         <Source cached={result.data.cached} />
       </div>
       {page.books.length ? (
-        <BookGrid books={page.books.map((book) => asBook(book, selected))} />
+        <section>
+          <h2 className="sr-only">Search results</h2>
+          <BookGrid books={page.books.map((book) => asBook(book, selected))} />
+        </section>
       ) : (
         <Empty icon={SearchX} title={page.page > 1 ? 'No books on this page' : 'No matching books'}>
           <p>

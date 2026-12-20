@@ -1,5 +1,7 @@
 # Ask Luma and document-grounded research
 
+The [production budget](../DEPLOYMENT.md#ai-spend-controls) caps UTC-day reservations across all readers. AI_GLOBAL_DAILY_QUESTIONS covers questions including query embeddings. AI_GLOBAL_DAILY_CHUNKS covers indexing. Exhausting the deployment quota can block a request even if the reader still has personal quota.
+
 [Ask Luma](http://localhost:5173/ask) is a signed-in workspace. Upload material you have permission to process in [Documents](ingestion.md). Wait for extraction and then indexing. Select one to five indexed documents. Questions can use the last turn of the same conversation. Choose a new conversation to change sources. Summaries, concepts, comparisons and study questions use the same evidence controls. A comparison requires at least two documents. Opening a numbered reference shows the precise passage and page sent to the model.
 
 The workspace is document-only. There is no general-knowledge fallback. A summary covers the selected passages and can omit material from a long text. Review the primary sources, especially when decisions depend on a precise fact. Removing any selected document also removes conversations that used it.
@@ -99,7 +101,7 @@ A request reservation counts even when generation fails or evidence is insuffici
 
 ## HTTP interface
 
-All routes are under `/api/v1/me/research`. Follow [authentication and CSRF setup](authentication.md). See [evaluation](evaluation.md) for the measured results.
+All routes are under `/api/v1/me/research`. Follow [authentication and CSRF setup](authentication.md). See [evaluation](../AI-EVALUATION.md) for the measured results.
 
 | Request | Result |
 | --- | --- |

@@ -54,7 +54,10 @@ export function CuratedPage() {
                 </span>
               </div>
               {matches.length ? (
-                <BookGrid books={matches} />
+                <section>
+                  <h2 className="sr-only">Curated books</h2>
+                  <BookGrid books={matches} />
+                </section>
               ) : (
                 <Empty icon={SearchX} title="No matches in this collection">
                   <Link className="btn" to={'/explore?q=' + encodeURIComponent(q)}>

@@ -1,20 +1,20 @@
 # Luma 2.0 roadmap
 
-Phase 8 adds [document chat and citations](docs/research.md). Phase 7 adds [private document ingestion](docs/ingestion.md). Phase 6 adds [personal libraries](docs/library.md). Phase 5 delivers [Open Library discovery](docs/discovery.md). The original proposals for a hosting cutover remain deferred. Later implementation requires an explicit request. [DEVELOPMENT.md](DEVELOPMENT.md) records progress. [AUDIT.md](AUDIT.md) defines the findings and [ARCHITECTURE.md](ARCHITECTURE.md) defines proposed contracts.
+[Development history](DEVELOPMENT.md) records completed work. The [original audit](AUDIT.md) describes the prototype. [Architecture](ARCHITECTURE.md) describes the current system. Public deployment and hosting cutover remain deferred.
 
 ## Priorities and dependencies
 
 | Priority | Phases | Why this order |
 | --- | --- | --- |
 | P0 — Accurate discovery | 5 and future cutover | A reader must be able to distinguish real books, zero matches and an unavailable catalog before saving live results. |
-| P1 — Personal library | 3–4 | Durable, isolated user data provides value independently of AI and establishes ownership for uploads. |
+| P1 — Personal library | 3, 4 and 6 | Durable, isolated user data provides value independently of AI and establishes ownership for uploads. |
 | P1 — Document research | 7 and 8 | Extract and verify source text before evaluating generated answers. Access control precedes all private retrieval. |
 | P1 — Personal recommendations | 9 | Use saved feedback and public catalog metadata before considering cross-reader models. |
 | P1 — Reading analytics | 10 | Use logged activity to calculate goals, streaks and achievements. |
-| Release requirement | 7 | Verify restore, rollback, privacy, reliability and operating cost before production release. Apply tests and security controls throughout. |
+| Release requirement | 11–14 | Verify restore, rollback, privacy, reliability and operating cost before production release. Apply tests and security controls throughout. |
 | Deferred | Unscheduled | Redis, separate worker services, OCR, additional catalog providers and advanced ranking need a measured problem or explicit product requirement. |
 
-The legacy README's four broad phases are historical context. This proposal moves tests, API contracts and security earlier because the current system can report success for incorrect data and private content needs ownership from day one.
+Unchecked items require further validation or implementation. A phase record alone does not establish production readiness.
 
 ## Completion rules for implementation phases
 
@@ -98,7 +98,7 @@ Before coding, inspect the checkout and dependencies, identify conflicts and exp
 - [x] Index authorized chunks with Spring AI and pgvector. Isolate owner and model before exact cosine ranking.
 - [x] Provide source-scoped streaming, conversation history, page references and document study tools.
 - [x] Test unowned IDs, missing evidence, provider failure, citation checks and source deletion.
-- [x] [Measure retrieval, attribution, coverage, latency and abstention](docs/evaluation.md) on authorized development material.
+- [x] [Measure retrieval, attribution, coverage, latency and abstention](AI-EVALUATION.md) on authorized development material.
 - [ ] Review larger independent evaluations, provider data policies and model migration performance before production.
 
 ## Phase 9 — Explainable recommendations
@@ -122,9 +122,28 @@ Before coding, inspect the checkout and dependencies, identify conflicts and exp
 - [x] Verify query isolation, failure responses, readiness and administrative metrics. Defer shared caching until a workload justifies it.
 - [ ] Validate production traffic, real provider performance and field Web Vitals before deployment.
 
+## Phase 12 — Quality assurance
+
+- [x] Run standalone JUnit 5 contracts alongside Spring integration coverage. Verify validation, exception responses and isolated PostgreSQL migrations.
+- [x] Add rendered React tests and browser checks for registration, session changes, discovery, reading progress, documents and cited answers.
+- [x] Record coverage scope, provider doubles, accessibility checks and repeatable commands in [TESTING.md](TESTING.md).
+- [ ] Independently verify the Docker workflow in CI and review assistive technology and browser compatibility manually.
+
+## Phase 13 — Deployment preparation
+
+- [x] Add non-root container builds, local and production stacks, a private database, HTTPS and release checks.
+- [x] Document costs, AI budgets, [secrets, backup and rollback](DEPLOYMENT.md). Preserve legacy Netlify hosting.
+- [ ] Confirm image builds, the HTTPS release check, dependency scans and recovery on a Linux container runner. Obtain explicit approval before external deployment.
+
+## Phase 14 — Portfolio and documentation review
+
+- [x] Document verified features, separate the legacy site and include screenshots from the running application.
+- [x] Trace architecture, schema and research claims to code, tests and raw measurements.
+- [x] Document contribution, security reporting, runtime configuration and unresolved release gates.
+
 ## Deferred — Production readiness
 
-**Includes Phases 8 through 11.** Demonstrate repeatable operation before claiming production readiness.
+**Includes Phases 8 through 13.** Demonstrate repeatable operation before claiming production readiness.
 
 - [ ] Build versioned Docker images from a clean checkout. Deploy to staging with secrets supplied at runtime. Verify HTTPS, origin policy, API routing, private storage and health checks.
 - [ ] Run end-to-end discovery, account, progress, upload, citation and deletion checks in staging. Review accessibility and dependency findings. Resolve release blockers and document residual risks.

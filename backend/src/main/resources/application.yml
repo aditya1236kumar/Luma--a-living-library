@@ -3,6 +3,11 @@ spring:
     scheduling:
       pool:
         size: 2
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+  lifecycle:
+    timeout-per-shutdown-phase: 45s
   servlet:
     multipart:
       max-file-size: 10MB
@@ -47,6 +52,7 @@ spring:
     clean-disabled: true
 
 server:
+  shutdown: graceful
   tomcat:
     connection-timeout: 10s
     keep-alive-timeout: 15s
@@ -99,6 +105,8 @@ luma:
     max-tokens: ${AI_MAX_TOKENS:512}
     daily-questions: ${AI_DAILY_QUESTIONS:30}
     daily-chunks: ${AI_DAILY_CHUNKS:500}
+    global-questions: ${AI_GLOBAL_DAILY_QUESTIONS:100}
+    global-chunks: ${AI_GLOBAL_DAILY_CHUNKS:1000}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:120}
   documents:
     max-bytes: ${DOCUMENT_MAX_BYTES:10485760}

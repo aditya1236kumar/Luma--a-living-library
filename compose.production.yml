@@ -1,0 +1,113 @@
+name: luma-production
+x-runtime: &runtime
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  db:
+    <<: *runtime
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    user: postgres
+    environment:
+      POSTGRES_DB: luma
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+    secrets: [db_admin, DB_PASSWORD]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    networks: [database]
+    shm_size: 256m
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "luma"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  api:
+    <<: *runtime
+    build: ./backend
+    image: luma-api:${RELEASE:?Set RELEASE}
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,mode=1777"]
+    mem_limit: 1536m
+    stop_grace_period: 120s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [edge, database]
+    secrets: [DB_PASSWORD, credentials.properties, aws]
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/,file:/run/secrets/credentials.properties
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:postgresql://db:5432/luma
+      DB_USER: luma_app
+      APP_ORIGIN: https://${LUMA_DOMAIN:?Set LUMA_DOMAIN}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      OPEN_LIBRARY_CONTACT: ${OPEN_LIBRARY_CONTACT:-}
+      DOCUMENT_BUCKET: ${DOCUMENT_BUCKET:?Set DOCUMENT_BUCKET}
+      DOCUMENT_REGION: ${DOCUMENT_REGION:?Set DOCUMENT_REGION}
+      DOCUMENT_ENDPOINT: ${DOCUMENT_ENDPOINT:-}
+      DOCUMENT_PATH_STYLE: ${DOCUMENT_PATH_STYLE:-false}
+      AWS_SHARED_CREDENTIALS_FILE: /run/secrets/aws
+      AWS_EC2_METADATA_DISABLED: "true"
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_CHAT_URL: ${AI_CHAT_URL:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_EMBEDDING_URL: ${AI_EMBEDDING_URL:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-0}
+      AI_DAILY_QUESTIONS: ${AI_DAILY_QUESTIONS:-10}
+      AI_DAILY_CHUNKS: ${AI_DAILY_CHUNKS:-100}
+      AI_GLOBAL_DAILY_QUESTIONS: ${AI_GLOBAL_DAILY_QUESTIONS:-50}
+      AI_GLOBAL_DAILY_CHUNKS: ${AI_GLOBAL_DAILY_CHUNKS:-500}
+      AI_MAX_TOKENS: "512"
+      AI_CONTEXT_CHARS: "6000"
+  web:
+    <<: *runtime
+    build: ./frontend
+    image: luma-web:${RELEASE:?Set RELEASE}
+    command: ["Caddyfile.prod"]
+    environment:
+      LUMA_DOMAIN: ${LUMA_DOMAIN:?Set LUMA_DOMAIN}
+    networks: [edge]
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:80:8080"
+      - "${BIND_ADDRESS:-0.0.0.0}:443:8443"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    volumes:
+      - certificates:/data
+      - web-config:/config
+    stop_grace_period: 60s
+
+networks:
+  database:
+    internal: true
+  edge:
+volumes:
+  postgres:
+  certificates:
+  web-config:
+secrets:
+  db_admin:
+    file: ${SECRETS_DIR:?Set SECRETS_DIR}/db_admin
+  DB_PASSWORD:
+    file: ${SECRETS_DIR:?Set SECRETS_DIR}/DB_PASSWORD
+  credentials.properties:
+    file: ${SECRETS_DIR:?Set SECRETS_DIR}/credentials.properties
+  aws:
+    file: ${SECRETS_DIR:?Set SECRETS_DIR}/aws

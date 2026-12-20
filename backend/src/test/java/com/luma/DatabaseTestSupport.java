@@ -10,6 +10,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "luma.cors.allowed-origins=https://reader.example", "springdoc.api-docs.enabled=true",
         "luma.embedding.dimensions=3", "luma.research.enabled=false",
+        "luma.research.global-questions=100", "luma.research.global-chunks=1000",
         "luma.documents.worker=false","luma.documents.directory=${java.io.tmpdir}/luma-tests-${random.uuid}"
 })
 public abstract class DatabaseTestSupport {

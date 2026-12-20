@@ -1,4 +1,4 @@
-name: Luma foundation
+name: Luma quality checks
 on:
   push:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -28,8 +28,13 @@ jobs:
           npm ci
           npm run format:check
           npm run lint
-          npm test
+          npx tsc --noEmit
+          npm run coverage
           npm run build
+          npm audit --audit-level=high
+      - name: Check Java formatting and JUnit 5 standalone contracts
+        working-directory: backend
+        run: sh ./mvnw -B -ntp spotless:check -Pjunit5 test
       - name: Start isolated database
         run: |
           password=$(openssl rand -hex 24)
@@ -39,10 +44,27 @@ jobs:
       - name: Verify backend with Testcontainers and check dependency tree
         working-directory: backend
         run: |
-          ./mvnw -B -ntp verify dependency:tree -DoutputFile=dependencies.lock -DoutputType=text
+          sh ./mvnw -B -ntp -Pcoverage clean verify dependency:tree -DoutputFile=dependencies.lock -DoutputType=text
           git diff --exit-code -- dependencies.lock
+      - name: Check the reader journey, accessibility and responsive layouts
+        run: |
+          (cd frontend && npx playwright install --with-deps chromium)
+          cd backend
+          sh ./mvnw -B -ntp -Dluma.browser=true -Dtest=BrowserJourneyTest test
       - name: Exercise proxy, database outage and recovery
         run: bash infrastructure/smoke.sh
+      - name: Build production images, exercise HTTPS and rehearse database restore
+        run: bash infrastructure/release-check.sh
+      - name: Scan packaged Java dependencies and runtime images
+        run: |
+          set -euo pipefail
+          scanner=aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          mkdir -p "$RUNNER_TEMP/scan"
+          for service in web api; do
+            docker save -o "$RUNNER_TEMP/scan/image.tar" "luma-$service:ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker run --rm -v "$RUNNER_TEMP/scan:/scan:ro" -v luma-trivy:/root/.cache/trivy "$scanner" image \
+              --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          done
       - name: Stop database
         if: always() && env.DB_PASSWORD != ''
         run: docker compose down

@@ -18,7 +18,7 @@ const titles = {
 type Mode = keyof typeof titles
 
 export function AuthPage({ mode, token }: { mode: Mode; token?: string | null }) {
-  const { user, google, reload, expired, offline, pending } = useSession()
+  const { user, google, reload, finishSignOut, expired, offline, pending } = useSession()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [error, setError] = useState('')
@@ -38,8 +38,7 @@ export function AuthPage({ mode, token }: { mode: Mode; token?: string | null })
     try {
       if (mode === 'delete') {
         await api('/me', 'DELETE', { token })
-        await reload()
-        navigate('/', { replace: true })
+        finishSignOut()
       } else {
         await api('/auth/' + mode, 'POST', needsLink ? { ...values, token } : values)
         if (isLogin) {
@@ -206,12 +205,11 @@ export function AuthPage({ mode, token }: { mode: Mode; token?: string | null })
 }
 
 export function ProfilePage() {
-  const { user, reload } = useSession()
+  const { user, reload, finishSignOut } = useSession()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const navigate = useNavigate()
   if (!user) return null
   async function change(action: 'logout' | 'rename' | 'delete', displayName?: string) {
     setError('')
@@ -220,8 +218,7 @@ export function ProfilePage() {
     try {
       if (action === 'logout') {
         await api('/auth/logout', 'POST')
-        await reload()
-        navigate('/', { replace: true })
+        finishSignOut()
       } else if (action === 'rename') {
         await api('/me', 'PATCH', { displayName })
         await reload()

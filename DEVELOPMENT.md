@@ -2,7 +2,7 @@
 
 ## Current status
 
-**Phase 11 — Performance and reliability, 20 December 2026.**
+**Phase 14 — Portfolio review and documentation, 21 December 2026.**
 Search is public. Guests save locally and verified readers save to PostgreSQL.
 Opt-in models can index extracted passages and answer questions with page citations. Hosting cutover remains deferred.
 [Engineering standards](AGENTS.md) govern each explicitly requested phase.
@@ -21,7 +21,40 @@ Opt-in models can index extracted passages and answer questions with page citati
 | 9 | Explainable personal recommendations | Implemented and checked locally |
 | 10 | Personal reading analytics | Implemented and checked locally |
 | 11 | Performance and reliability | Implemented and benchmarked locally |
+| 12 | Quality assurance | Local tests and coverage complete, hosted CI pending |
+| 13 | Deployment preparation | Native verification, container verification pending |
+| 14 | Portfolio review and documentation | Reviewed locally, deployment gates remain open |
 | Deferred | Production readiness and hosting cutover | Proposed |
+
+## Phase 14 record
+
+- Reconciled [README](README.md), [architecture](ARCHITECTURE.md), [schema](DATABASE.md), [testing](TESTING.md), [performance](PERFORMANCE.md), [deployment](DEPLOYMENT.md) and the [roadmap](ROADMAP.md) with the implementation. Added [contribution](CONTRIBUTING.md) and [security](SECURITY.md) guides and consolidated the model report in [AI-EVALUATION.md](AI-EVALUATION.md). Corrected stale setup, design and research references.
+- Captured four [screenshots](docs/screenshots) from a local production frontend build. Entered sample progress through guest controls. [The audit](AUDIT.md) records the generic tab title on some lazy-loaded pages, limited evaluation data and pending deployment gates. Retained dependencies used by the two independent application paths.
+- Restored the existing Phase 12 and 13 changes from the isolated release worktree after the Java migration run stopped. Kept its validation history below. Compared the current Java sources, tests, POM and dependency tree with the previously verified build. This phase introduced no new application behavior.
+- Verified the proxy health response, Swagger UI, 49 OpenAPI operations across 37 paths and a native PostgreSQL schema with 13 migrations, 33 application tables and 39 foreign keys. Compared the relationships and local Markdown references with repository files. Recomputed local benchmark and model summary values from saved JSON. Checked the historical performance patch against the Phase 11 revision.
+- Updated Unix instructions and CI to invoke the tracked non-executable wrapper through `sh ./mvnw`. The container build sets its own executable permission and installs `unzip`. The shell syntax passed locally. Git Bash lacked `unzip` and the wrapper rejected the fallback tar archive against the ZIP checksum. The documented Windows wrapper passed. Linux CI execution remains pending.
+- Reran Prettier, ESLint, 47 Vitest tests, the strict production frontend build, Java formatting and 17 standalone Java tests. Checked shell syntax and deployment configuration structure. The previous full backend run had 70 passes. The six-query model evaluation also comes from an earlier phase. No full database suite, live inference, provider integration, Docker launch or hosted CI rerun in this review.
+- Run via [local setup](README.md#start-luma-20-locally). Public hosting, external publication and paid provisioning remain outside this review.
+
+## Phase 13 record
+
+- Added multi-stage Dockerfiles, allowlisted build contexts, Caddy routing, the local Compose app profile, a separate production stack, database bootstrap, secret templates, encrypted backup and CI release checks. Production uses one origin for cookies and CSRF and a non-superuser role for migrations.
+- Updated the workflow, profiles, AI reservations, migration tests and operator guides. V13 stores aggregate UTC-day reservations to enforce service-wide limits across readers and API processes. Paid AI defaults off. Legacy Netlify configuration remains unchanged.
+- [Deployment and recovery](DEPLOYMENT.md) includes startup, provider costs, limits, HTTPS, maintenance and rollback. Use the local app profile for rehearsal. No paid infrastructure or external release was created.
+- Maven built the JAR. On an isolated native PostgreSQL 17 cluster with pgvector, 70 backend tests passed and three opt-in suites were skipped. All 13 migrations validated. Compose validated both configurations. Caddy validated both profiles. The local container startup attempt failed because no Docker Engine was available. Image scans, hosted CI, an actual restore and live providers remain unverified.
+- Clean frontend production build, ESLint, Prettier and all 47 Vitest tests passed. The Windows checkout introduced CRLF formatting failures, so .gitattributes now keeps frontend text files on LF. A native rehearsal with Caddy and the packaged Spring prod profile verified TLS, HSTS, the HTTP redirect, deep links, secure session cookies, readiness, restricted CORS and blocked public Actuator access. See the [local evidence](DEPLOYMENT.md#local-release-evidence) for limitations.
+
+## Phase 12 record
+
+- Added [MockMvc error and catalog contracts](backend/src/test/java/com/luma/books/discovery/CatalogControllerTest.java), [reading progress rules](backend/src/test/java/com/luma/library/LibraryUpdateTest.java) and the [Spring browser harness](backend/src/test/java/com/luma/ai/BrowserJourneyTest.java). Maven now supports JaCoCo coverage, Spotless and a standalone JUnit 5 profile. The Spring integration suite uses the Boot-managed JUnit 6 engine because its extension calls a method missing from 5.14.2.
+- Added React Testing Library checks for search, private session state and evidence display. Added [Playwright journeys](frontend/e2e/reader.spec.ts), axe scans, strict test compilation and V8 coverage. Updated the frontend lockfile, CI workflow, README, roadmap and [test guide](TESTING.md).
+- Fixed skipped heading levels in catalog and curated grids and a sign-out race that redirected to login. Verified the home redirect after logout, a blocked private route, account deletion, saved progress, retrieval, citation details and conversation cleanup.
+
+### Phase 12 checks
+
+- Native PostgreSQL 17 with pgvector passed all 12 migration validations and 69 regular backend tests. The 17 standalone JUnit 5 checks overlap the regular suite. Two Playwright tests passed in the separate opt-in browser run. The catalog, mail and AI providers were replaced with deterministic fixtures.
+- All 47 frontend tests, strict production build, lint, formatting, npm audit and dependency tree comparison passed. Spotless checked whitespace in 134 Java files and full formatting in three new tests. JaCoCo recorded 80.9% lines and 66.3% branches. Vitest recorded 26.3% lines and 23.8% branches without Playwright.
+- Use [local setup](README.md#start-luma-20-locally) to run the application and [TESTING.md](TESTING.md) to reproduce checks in isolation. Remaining work includes broader rendered page tests, manual accessibility review, Java dependency vulnerability scanning, cross-browser validation and a hosted Docker/Testcontainers run. Live AI evaluation and performance benchmarks remain separate opt-ins.
 
 ## Phase 11 record
 
@@ -65,7 +98,7 @@ Opt-in models can index extracted passages and answer questions with page citati
 - Added [V10](backend/src/main/resources/db/migration/V10__grounded_research.sql) and [the research feature](backend/src/main/java/com/luma/ai). Spring AI supports independently configured OpenAI-compatible chat and embedding endpoints. PostgreSQL stores usage, model-specific jobs, vectors, private conversations, messages and passage references.
 - Added [the chat page](frontend/src/pages/WorkspacePages.tsx), [streaming client and source dialog](frontend/src/features/ai), source selection, study tools, follow-up questions and history. Document deletion also removes dependent transcripts.
 - Updated page chunking, configuration, dependency lock, diagram, setup and roadmap. [Architecture and local setup](docs/research.md) describe the context budget, ranking, failure handling and authorization.
-- [Measured results](docs/evaluation.md) include a failed attribution baseline and the improved run. The small local model frequently omitted source numbers. Short extractive responses can be matched to a unique excerpt after lexical checks. Unsupported claims are withheld. These checks cannot establish semantic truth.
+- [Measured results](AI-EVALUATION.md) include a failed attribution baseline and the improved run. The small local model frequently omitted source numbers. Short extractive responses can be matched to a unique excerpt after lexical checks. Unsupported claims are withheld. These checks cannot establish semantic truth.
 - The local development set has four answerable and two unsupported cases. Recall@2 was 4/4, supported citations 4/4, grounded answers 4/4 and appropriate abstentions 2/2. Mean retrieval took 52.3 ms and mean server response time was 1815.5 ms. Prompt tuning used this set. Broader accuracy is unknown.
 
 ### Phase 8 checks
@@ -115,13 +148,13 @@ Opt-in models can index extracted passages and answer questions with page citati
 - An earlier test compilation exposed a repository method mismatch; the test fixture was subsequently corrected to use `UserRepository.save`.
 - Maven direct-dependency extraction and CVE validation completed; no known CVEs requiring fixes were found.
 - JDK 21 baseline compilation is not supported by the current source: `OpenLibraryClient` uses `HttpResponse.BodyHandlers.limiting`, which is unavailable on JDK 21. The Java 21 baseline test suite therefore could not run.
-- The current Java 25 `clean test` run discovered 57 tests: 12 passed, 43 errored while Testcontainers could not find a Docker environment, and two opt-in tests were skipped. The errors were database-container startup failures, not assertion failures.
+- The current Java 25 `clean test` run discovered 73 tests: 26 passed, 44 errored while Testcontainers could not find a Docker environment, and three opt-in tests were skipped. The errors were database-container startup failures, not assertion failures.
+- JaCoCo coverage was not collected because the database-backed suite could not complete.
 
 ### Remaining work
 
 - Run the full backend suite with Docker/Testcontainers or an isolated native PostgreSQL 17 cluster with pgvector; neither database runtime was available in this environment.
 - Hosted GitHub Actions execution remains environment-dependent.
-- Pre-existing working-tree changes were safely stashed during branch preparation and remain separate from this upgrade branch.
 
 ### Local Java 25 execution
 
@@ -136,7 +169,7 @@ Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```
 
-On macOS or Linux, set `JAVA_HOME` to the installed JDK 25 directory, start Compose from the repository root, then use `cd backend && ./mvnw clean verify && ./mvnw spring-boot:run`.
+On macOS or Linux, set `JAVA_HOME` to the installed JDK 25 directory, start Compose from the repository root, then use `cd backend && sh ./mvnw clean verify && sh ./mvnw spring-boot:run`.
 
 ## Phase 6 record
 

@@ -32,6 +32,7 @@ class ResearchTest extends DatabaseTestSupport {
     @Autowired ResearchIndex index;
     @Autowired ResearchService service;
     @Autowired ResearchStore store;
+    @Autowired UsageLedger ledger;
     @Autowired JdbcTemplate sql;
     @Autowired UserRepository users;
     @Autowired jakarta.persistence.EntityManager em;
@@ -63,6 +64,21 @@ class ResearchTest extends DatabaseTestSupport {
     }
 
     private Question ask(UUID id) { return new Question(Task.ASK,"How many nests?",List.of(id),null); }
+
+    @Test
+    void sharedBudgetBlocksOtherReadersBeforeBillingAndSurvivesAccountDeletion() {
+        sql.update("""
+                INSERT INTO ai_daily_budget VALUES ((now() AT TIME ZONE 'UTC')::date,'ASK',99)
+                ON CONFLICT (usage_day,operation) DO UPDATE SET units=99
+                """);
+        var reservation = ledger.reserve(other, "ASK", "fixture");
+        ledger.finish(reservation, System.nanoTime(), "FAILED", null, null);
+        sql.update("DELETE FROM users WHERE id=?", other);
+        assertThatThrownBy(() -> service.ask(user,ask(doc),ignored -> {}))
+                .isInstanceOf(AccountProblem.class).hasMessageContaining("service AI budget");
+        verifyNoInteractions(models);
+        assertThat(ledger.used(user,"ASK")).isZero();
+    }
 
     @Test
     void rejectsAnotherQuestionDuringGenerationAndReleasesOnFailure() {

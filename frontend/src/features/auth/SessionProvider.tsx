@@ -8,6 +8,7 @@ type State = Session & {
   offline: boolean
   expired: boolean
   reload: (broadcast?: boolean) => Promise<void>
+  finishSignOut: () => void
 }
 const Context = createContext<State | null>(null)
 export function useSession() {
@@ -32,6 +33,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   })
   const user = session.isError ? null : (session.data?.user ?? null)
   const id = user?.id
+  function finishSignOut() {
+    // Leave the protected route before mounting an anonymous session.
+    clearToken()
+    client.removeQueries({ queryKey: ['private'] })
+    channel.current?.postMessage('changed')
+    window.location.replace('/')
+  }
   const reload = useCallback(
     async (broadcast = true) => {
       clearToken()
@@ -78,6 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         offline: session.isError,
         expired: session.data?.expired ?? false,
         reload,
+        finishSignOut,
       }}
     >
       {children}

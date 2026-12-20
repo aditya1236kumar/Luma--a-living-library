@@ -4,6 +4,8 @@ server:
       cookie:
         name: __Host-LUMA_SESSION
 luma:
+  cors:
+    allowed-origins: ${APP_ORIGIN}
   documents:
     bucket: ${DOCUMENT_BUCKET}
     region: ${DOCUMENT_REGION}

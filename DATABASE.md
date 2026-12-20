@@ -1,6 +1,25 @@
 # Luma database guide
 
-Phase 3 introduced relational persistence. Phase 4 adds account security, verified identities and server-backed reading progress. Phase 5 supports [saving Open Library works](docs/discovery.md#saved-works) with or without ISBNs. Phase 6 adds [personal library management](docs/library.md). Guest data stays separate. See [account operations](docs/authentication.md).
+PostgreSQL stores account identities, [book metadata](docs/discovery.md#saved-works), [private reading records](docs/library.md), document passages, model-specific vectors, conversations, preferences and usage limits. Files live outside PostgreSQL. Guest records stay in the browser. See [account operations](docs/authentication.md) and [document storage](docs/ingestion.md).
+
+The Phase 14 check used a migrated PostgreSQL 17 database with pgvector. Flyway recorded 13 successful versioned migrations. The public schema contained 33 application tables and 39 foreign keys, excluding Flyway history. To compare an installation with this guide, run the following read-only queries after migration.
+
+```sql
+SELECT version, description, success
+FROM flyway_schema_history
+WHERE version IS NOT NULL
+ORDER BY installed_rank;
+
+SELECT tablename FROM pg_tables
+WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
+ORDER BY tablename;
+
+SELECT confrelid::regclass AS parent_table, conrelid::regclass AS child_table,
+       pg_get_constraintdef(oid) AS relationship
+FROM pg_constraint
+WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+ORDER BY 1, 2;
+```
 
 ## Run and verify
 
@@ -13,7 +32,7 @@ Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```
 
-On macOS or Linux use `cd backend` and `./mvnw`. Stop any Java process running the same packaged JAR before rebuilding it on Windows. Flyway migrates the application database on startup. Hibernate then validates the mappings with `ddl-auto=validate`. Inspect the result from a second terminal at the root. Substitute your own database and role if you changed the defaults.
+On macOS or Linux install `unzip` and use `cd backend` and `sh ./mvnw`. Stop any Java process running the same packaged JAR before rebuilding it on Windows. Flyway migrates the application database on startup. Hibernate then validates the mappings with `ddl-auto=validate`. Inspect the result from a second terminal at the root. Substitute your own database and role if you changed the defaults.
 
 ```powershell
 docker compose exec db psql -U luma -d luma -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank"
@@ -61,8 +80,9 @@ For a **disposable native PostgreSQL instance only**, install the vector extensi
 | V10 | Model-specific index jobs, AI usage counters, chat citations, turn metrics and source deletion trigger |
 | V11 | Per-reader history switch and author, genre and dismissal records |
 | V12 | Optional session page counts, recurring minute and page targets and missing editorial catalog metadata |
+| V13 | Shared daily AI reservations by UTC date and operation, independent of account deletion |
 
-For an existing V1 database, back it up and apply V2–V12 in order through Flyway. Keep applied files immutable. Add corrective migrations for changes and test restore before a production rollout. Flyway clean is disabled. Reverting the application leaves the additional tables in place.
+For an existing V1 database, back it up and apply V2–V13 in order through Flyway. Keep applied files immutable. Add corrective migrations for changes and test restore before a production rollout. Flyway clean is disabled. Reverting the application leaves the additional tables in place.
 
 [Reading analytics](docs/analytics.md) uses optional `users.daily_minutes` and `users.monthly_pages` for recurring targets and the existing unique `reading_goals(user_id,goal_year)` for annual book challenges. Unknown `reading_sessions.pages_read` values remain null. PostgreSQL merges overlapping session ranges per reader before the calendar splits them at local day boundaries. Achievements are derived from current records.
 
@@ -70,10 +90,21 @@ For an existing V1 database, back it up and apply V2–V12 in order through Flyw
 
 ## Entity relationships
 
-Every line connects a parent to zero or more children. Registration tokens have no user until verification. Reset and deletion tokens require an existing user. The `account_tokens` table uses JDBC for atomic consumption, a digest primary key and creation and expiry times. It has no JPA entity. Junction tables carry their own keys and enforce unique combinations of foreign keys. The two links into `conversation_documents` also share the owner's ID.
+The diagram shows foreign keys and selected columns on the two independent tables. Each relationship connects a parent to zero or more children. Registration tokens have no user until verification. Reset and deletion tokens require an existing user. The `account_tokens` table uses JDBC for atomic consumption, a digest primary key and creation and expiry times. It has no JPA entity. Junction tables carry their own keys and enforce unique combinations of foreign keys. The two links into `conversation_documents` also share the owner's ID.
 
 ```mermaid
 erDiagram
+    document_file_deletions {
+        uuid id PK
+        varchar storage_key UK
+        timestamptz available_at
+        integer attempts
+    }
+    ai_daily_budget {
+        date usage_day PK
+        varchar operation PK
+        integer units
+    }
     users |o--o{ account_tokens : requests
     users ||--o{ user_roles : receives
     roles ||--o{ user_roles : grants
@@ -114,6 +145,8 @@ erDiagram
     chat_conversations ||--o{ conversation_documents : scopes
     documents ||--o{ conversation_documents : supplies
 ```
+
+The two independent tables outlive the records that caused the work. The cleanup worker needs the object key after a document disappears. The daily AI budget keeps only the UTC day, operation and units. The composite key gives concurrent reservations a common row to update, and deleting a reader cannot reset service-wide usage. At high request rates that row can become a contention point. Check lock waits before changing the quota design.
 
 ## Why these relationships
 

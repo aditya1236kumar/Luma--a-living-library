@@ -2,6 +2,15 @@
 
 Measured locally on 20 December 2026. The strongest repeatable improvement was browsing a deep library page. With 1,200 saved works, the p95 of page 10 fell from 538 to 89 ms in the first comparison and from 573 to 149 ms in the repeat. The signed-in home fixture made one library request instead of thirteen. No Redis instance was added.
 
+## Current build check
+
+The Phase 14 Vite production build produced an entry script of 328,651 bytes, or 103,726 bytes using Node’s default gzip settings. This measures only the entry JavaScript. CSS, fonts, images and lazy route chunks transfer separately. It is independent of the historical HTTP comparisons below. To repeat from the repository root after `npm.cmd --prefix frontend ci`, use PowerShell.
+
+```powershell
+npm.cmd --prefix frontend run build
+node -e "const fs=require('node:fs'), dir='frontend/dist/assets/'; for(const f of fs.readdirSync(dir).filter(f=>/^index-.*[.]js$/.test(f))){const b=fs.readFileSync(dir+f); console.log(f,b.length,require('node:zlib').gzipSync(b).length)}"
+```
+
 ## Environment and scope
 
 - Windows 10 Home N build 19045, Intel Core i3-4005U at 1.70 GHz, four logical processors, 7.91 GiB physical RAM visible to Node. The benchmark client, API, mock and database share the machine. This was a working development laptop, with other local services present.
@@ -76,12 +85,17 @@ The reader provider memoizes normalized books, avoids full library loads on rout
 
 ## Reproduce
 
-The initial working tree already contained several uncommitted phases. The repository's older Git HEAD was not the Phase 10 baseline. [The comparison patch](infrastructure/performance/phase11.patch) captures the changes to the existing runtime sources and configuration. Run the commands in **separate disposable copies** of the current tree, including new files. Keep the harness and unused Phase 11 helpers in both copies. To reconstruct the earlier runtime, run the following only in the baseline copy at the repository root.
+Use the historical Phase 11 snapshot for both sides. Later frontend formatting and AI configuration changes prevent the [comparison patch](infrastructure/performance/phase11.patch) from applying cleanly to the current application. From a clone with that revision available, create two disposable worktrees in unused sibling directories.
 
 ```powershell
+git worktree add --detach ../luma-perf-after d8210f0
+git worktree add --detach ../luma-perf-before d8210f0
+Set-Location ../luma-perf-before
 git apply --reverse --check infrastructure/performance/phase11.patch
 git apply --reverse infrastructure/performance/phase11.patch
 ```
+
+The reversed patch reconstructs the earlier runtime while preserving the measurement harness in both copies. Run the following checks from each worktree root separately with identical hardware, fixtures and configuration. Stop if the revision or patch check is unavailable. Keep new measurements separate from the [recorded JSON](infrastructure/performance). A run against today’s checkout is a new comparison.
 
 ### API benchmark
 

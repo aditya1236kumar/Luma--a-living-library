@@ -1,5 +1,22 @@
 # Luma 2.0 technical audit
 
+## Phase 14 portfolio review · 21 December 2026
+
+The strongest interview examples are owner-scoped retrieval, document deletion across two storage systems and the measured cost of deep library pagination. Start with [the code and test map](ARCHITECTURE.md#follow-a-request). The findings below distinguish working behavior from remaining risks.
+
+| Review area | Evidence and finding | Next decision |
+| --- | --- | --- |
+| Release readiness | [Native checks](TESTING.md#release-checks-and-evidence) exercised the packaged API, frontend and PostgreSQL. [Netlify](netlify.toml) still serves the original site. | Verify image builds, HTTPS and a coordinated database and object restore on an isolated host before publication. |
+| AI quality | [Six local examples](AI-EVALUATION.md) exercise real embedding, retrieval and generation. All four answerable questions retrieved their source, but the prompts were tuned on these examples. | Evaluate unseen documents and multi-page citations before drawing conclusions about accuracy. |
+| Discovery and recommendations | [Live search](docs/discovery.md) separates provider failures from empty results. [Ranking](docs/recommendations.md) uses a limited editorial pool and synthetic evaluation profiles. | Compare future rankings with genuine consented feedback. Avoid claims about real reader satisfaction. |
+| Performance | [Local repeat](PERFORMANCE.md#repeat-comparison) shows lower p95 for deep pagination and higher p95 for the first page and analytics. | Benchmark diverse libraries and production-like concurrency before committing to latency targets. |
+| Accessibility | Direct navigation to `/library` and `/collection` in the Chrome review displayed the correct screens but left the tab title at “Book details · Luma”. [LibraryLayout](frontend/src/layouts/LibraryLayout.tsx) reads the heading on path changes and has a generic fallback while lazy content loads. | Assign titles from route metadata or update them after content renders. Test tab titles on initial loads and client navigation. |
+| Maintenance | Runtime imports, build and test scripts, Spring configuration, [Maven dependencies](backend/pom.xml) and the [legacy Netlify import](netlify/functions/api.mts) justify retaining both package trees. | Retire the original application only after an approved cutover. No direct dependency was confirmed safe to remove. |
+
+The review replaced the proposal-only architecture, consolidated the evaluation report, corrected outdated setup and upload descriptions and pinned benchmark reconstruction to the measured source revision. See [the progress record](DEVELOPMENT.md#phase-14-record) for verification limits.
+
+## Historical prototype audit
+
 Phase 0 · 20 December 2026 · local branch `main` at `1312902`
 
 This is a historical snapshot. Phase 1 updated the [README](README.md) and added a separate monorepo foundation. See [DEVELOPMENT.md](DEVELOPMENT.md) for current behavior. Line references for the README and the original search implementations point to the audited revision. [Phase 5](docs/discovery.md) addressed the catalog totals and fallback behavior.
@@ -107,7 +124,7 @@ Neither handler enforces GET, caps text length, limits request frequency, or ret
 ## Structure, dependencies and delivery
 
 - [Java source](src/Main.java) combines transport, query parsing, provider access, JSON, domain data, presentation and HTML in one class. JDK 21 virtual threads support concurrent requests but leave upstream latency unbounded. No Maven/Gradle build, wrapper, Spring configuration or external Java libraries exist.
-- [IntelliJ metadata](.idea/misc.xml) selects JDK 24 while [prime.iml](prime.iml) inherits that SDK and marks `src` as source. The inspected Java runtime was 21. Align IDE, compiler and CI on the requested Java 21 target.
+- Local IntelliJ metadata (`.idea/misc.xml`) selects JDK 24 while `prime.iml` inherits that SDK and marks `src` as source. The inspected Java runtime was 21. Align IDE, compiler and CI on the requested Java 21 target.
 - [package.json](package.json) declares a private ES module package with only `@netlify/functions@^6.1.2` as a development dependency, imported for the `Config` type. [Lockfile v3](package-lock.json) resolves functions 6.1.2, cache 4.2.2, types 3.3.1 and runtime-utils 3.1.0. All four declare Node ≥22.12.0. No project Node pin, npm scripts, TypeScript configuration, lint or test command exists.
 - [netlify.toml](netlify.toml) publishes `public` and selects `netlify/functions`. Routing is declared by the function at [L89](https://github.com/aditya1236kumar/Luma--a-living-library/blob/1312902/netlify/functions/api.mts#L89). The config has no Java launch step, explicit frontend build, runtime pin, SPA rewrite or deployment verification. Opening the HTML file alone cannot serve the APIs.
 - [.gitignore](.gitignore) covers IDE outputs, Node modules and most Netlify state. It lacks explicit local environment, future Maven target and Vite output exclusions. Add appropriate exclusions and a safe example environment file before introducing credentials.
