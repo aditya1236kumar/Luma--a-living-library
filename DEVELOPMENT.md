@@ -110,17 +110,19 @@ Opt-in models can index extracted passages and answer questions with page citati
 
 - JDK 25.0.5.1 and Maven Wrapper Maven 3.9.11 start successfully.
 - `backend/mvnw.cmd -q -Dmaven.test.skip=true clean compile` passed with Java 25 for production sources.
-- The first `clean test-compile` exposed a repository method mismatch. Phase 7 fixed the test fixture to use `UserRepository.save` and reran compilation.
+- `backend/mvnw.cmd clean test-compile -q` passed on JDK 25 during the current upgrade run.
+- An earlier test compilation exposed a repository method mismatch; the test fixture was subsequently corrected to use `UserRepository.save`.
 - Maven direct-dependency extraction completed successfully.
 - CVE validation found no known CVEs requiring fixes in the direct dependency set.
 - Java 25 legacy `src/Main.java` compilation passed.
-- The runtime upgrade validation ended at the initial compilation failure. See the Phase 7 record for the subsequent backend checks.
+- JDK 21 baseline compilation is not supported by the current source: `OpenLibraryClient` uses `HttpResponse.BodyHandlers.limiting`, which is unavailable on JDK 21. The Java 21 baseline test suite therefore could not run.
+- Later Phase 7 and Phase 12 records document successful backend checks on Java 25; see the phase-specific results below.
 
 ### Remaining work
 
-- No Java 21 baseline comparison was run as part of this phase.
+- Final Java 25 test and verification results are recorded after completion of this upgrade run.
 - Docker/Testcontainers availability and hosted GitHub Actions execution remain environment-dependent.
-- Existing unrelated dirty/staged changes were preserved; the automatic branch/stash operation failed and no unrelated files were reverted.
+- Pre-existing working-tree changes were preserved during upgrade branch preparation.
 
 ### Local Java 25 execution
 
