@@ -56,11 +56,15 @@ export function asBook(work: Work, selectedIsbn?: string): Book {
   }
 }
 export function countLabel(page: Page) {
-  const shown = page.returned.toLocaleString()
-  if (page.total === null || page.totalRelation === 'unknown')
-    return shown + ' shown · Total unavailable'
+  const offset = (page.page - 1) * page.limit
+  const first = (offset + 1).toLocaleString()
+  const last = (offset + page.returned).toLocaleString()
+  let shown = '0 shown'
+  if (page.returned === 1) shown = 'Result ' + first
+  if (page.returned > 1) shown = `Results ${first}–${last}`
+  if (page.total === null || page.totalRelation === 'unknown') return shown + ' · Total unavailable'
   const qualifier = page.totalRelation === 'estimated' ? 'about ' : ''
-  return shown + ' shown of ' + qualifier + page.total.toLocaleString()
+  return shown + ' of ' + qualifier + page.total.toLocaleString()
 }
 export function searchParams(params: URLSearchParams) {
   const clean = new URLSearchParams()

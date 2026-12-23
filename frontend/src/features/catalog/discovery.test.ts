@@ -2,20 +2,32 @@ import { it, expect, vi, afterEach } from 'vitest'
 import { countLabel, discover, readingUrl, searchParams, type Page } from './discovery'
 import { readLocal } from '../reader/reader'
 afterEach(() => vi.unstubAllGlobals())
-it('retains exact, estimated and unavailable provider totals', () => {
-  const page: Page = {
-    books: [],
-    returned: 2,
-    total: 73,
-    totalRelation: 'exact',
-    page: 1,
-    limit: 2,
-    hasNext: true,
-  }
-  expect(countLabel(page)).toBe('2 shown of 73')
-  expect(countLabel({ ...page, totalRelation: 'estimated' })).toContain('about 73')
-  expect(countLabel({ ...page, total: null, totalRelation: 'unknown' })).toContain(
-    'Total unavailable',
+const results: Page = {
+  books: [],
+  returned: 12,
+  total: 29,
+  totalRelation: 'exact',
+  page: 1,
+  limit: 12,
+  hasNext: true,
+}
+it('advances the result range and stops at the last book returned', () => {
+  expect(countLabel(results)).toBe('Results 1–12 of 29')
+  expect(countLabel({ ...results, page: 2 })).toBe('Results 13–24 of 29')
+  expect(countLabel({ ...results, page: 3, returned: 5, hasNext: false })).toBe(
+    'Results 25–29 of 29',
+  )
+})
+it('handles a single result and an empty page without invalid ranges', () => {
+  const last = { ...results, total: 25, hasNext: false }
+  expect(countLabel({ ...last, page: 3, returned: 1 })).toBe('Result 25 of 25')
+  expect(countLabel({ ...last, page: 4, returned: 0 })).toBe('0 shown of 25')
+})
+it('retains estimated and unavailable provider totals on later pages', () => {
+  const page = { ...results, page: 2 }
+  expect(countLabel({ ...page, totalRelation: 'estimated' })).toBe('Results 13–24 of about 29')
+  expect(countLabel({ ...page, total: null, totalRelation: 'unknown' })).toBe(
+    'Results 13–24 · Total unavailable',
   )
 })
 it('passes the cancellation signal and never substitutes curated books for failures', async () => {

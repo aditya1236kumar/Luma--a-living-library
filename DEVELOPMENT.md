@@ -26,6 +26,15 @@ Opt-in models can index extracted passages and answer questions with page citati
 | 14 | Portfolio review and documentation | Reviewed locally, deployment gates remain open |
 | Deferred | Production readiness and hosting cutover | Proposed |
 
+## Explore pagination fix, 23 December 2026
+
+Explore now shows the current result range using the API page number, page size
+and number of books returned. The label preserves estimated and unavailable totals.
+The frontend build, lint, formatting for both changed TypeScript files and six
+discovery tests passed. Chrome confirmed that Next and Previous moved the Classics
+range from 1–12 to 13–24 and back. Short, single-result and empty pages were
+checked in unit tests only. The existing 100-page search limit still applies.
+
 ## Phase 14 record
 
 - Reconciled [README](README.md), [architecture](ARCHITECTURE.md), [schema](DATABASE.md), [testing](TESTING.md), [performance](PERFORMANCE.md), [deployment](DEPLOYMENT.md) and the [roadmap](ROADMAP.md) with the implementation. Added [contribution](CONTRIBUTING.md) and [security](SECURITY.md) guides and consolidated the model report in [AI-EVALUATION.md](AI-EVALUATION.md). Corrected stale setup, design and research references.
