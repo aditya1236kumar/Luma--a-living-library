@@ -1,15 +1,22 @@
+import { useState } from 'react'
 import { preload } from 'react-dom'
 import { useReader } from '../features/reader/ReaderProvider'
 import day from '../assets/reading-valley.webp'
 import night from '../assets/moonlit-valley.webp'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
-import { Catalog, Shelf } from '../features/catalog/Books'
+import { Catalog, curatedCover, initialCoverCount, Shelf } from '../features/catalog/Books'
 import { SearchBox } from '../features/catalog/SearchBox'
+
+declare const __HOME_ISBNS__: string[]
 
 export function HomePage() {
   const { reader } = useReader()
+  const [eagerCount] = useState(initialCoverCount)
   preload(reader.theme === 'dark' ? night : day, { as: 'image', fetchPriority: 'high' })
+  for (const isbn of __HOME_ISBNS__.slice(0, eagerCount)) {
+    preload(curatedCover(isbn), { as: 'image', referrerPolicy: 'no-referrer' })
+  }
   return (
     <>
       <section className="hero">
@@ -38,7 +45,7 @@ export function HomePage() {
         <Catalog>
           {(books) => (
             <>
-              <Shelf title="Curated picks" books={books} />
+              <Shelf title="Curated picks" books={books} eagerCount={eagerCount} />
               <section className="genres section">
                 <h2>Browse by genre</h2>
                 <div>

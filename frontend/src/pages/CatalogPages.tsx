@@ -1,7 +1,14 @@
 import { Link, useSearchParams, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, SearchX } from 'lucide-react'
 import { Heading, Empty, Select } from '../components/Primitives'
-import { BookGrid, Catalog, Shelf, Cover, SaveBook } from '../features/catalog/Books'
+import {
+  BookGrid,
+  Catalog,
+  Shelf,
+  Cover,
+  SaveBook,
+  initialCoverCount,
+} from '../features/catalog/Books'
 import { SearchBox } from '../features/catalog/SearchBox'
 import {
   asBook,
@@ -57,7 +64,10 @@ function DiscoverResults({ params }: { params: URLSearchParams }) {
       {page.books.length ? (
         <section>
           <h2 className="sr-only">Search results</h2>
-          <BookGrid books={page.books.map((book) => asBook(book, selected))} />
+          <BookGrid
+            books={page.books.map((book) => asBook(book, selected))}
+            eagerCount={initialCoverCount()}
+          />
         </section>
       ) : (
         <Empty icon={SearchX} title={page.page > 1 ? 'No books on this page' : 'No matching books'}>
@@ -204,7 +214,11 @@ export function ExplorePage() {
           {(books) => (
             <>
               <p className="eyebrow">Curated by Luma · Featured collections</p>
-              <Shelf title="Modern voices" books={books.filter((b) => b.year && b.year >= 2000)} />
+              <Shelf
+                title="Modern voices"
+                books={books.filter((b) => b.year && b.year >= 2000)}
+                eagerCount={initialCoverCount()}
+              />
               <Shelf
                 title="Across the decades"
                 books={books.filter((b) => !b.year || b.year < 2000)}

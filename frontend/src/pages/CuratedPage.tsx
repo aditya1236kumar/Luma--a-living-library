@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, SearchX } from 'lucide-react'
 import { Empty, Heading, Select } from '../components/Primitives'
-import { Catalog, BookGrid } from '../features/catalog/Books'
+import { Catalog, BookGrid, initialCoverCount } from '../features/catalog/Books'
 import { SearchBox } from '../features/catalog/SearchBox'
 import { findBooks } from '../features/catalog/catalog'
 
@@ -56,7 +56,7 @@ export function CuratedPage() {
               {matches.length ? (
                 <section>
                   <h2 className="sr-only">Curated books</h2>
-                  <BookGrid books={matches} />
+                  <BookGrid books={matches} eagerCount={initialCoverCount()} />
                 </section>
               ) : (
                 <Empty icon={SearchX} title="No matches in this collection">

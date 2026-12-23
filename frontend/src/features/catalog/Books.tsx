@@ -54,13 +54,21 @@ export function Catalog({
   return children([...saved, ...data.filter((book) => !aliases.has(book.isbn))])
 }
 
-export function Cover({ book }: { book: Book }) {
+export function initialCoverCount() {
+  return Number(getComputedStyle(document.documentElement).getPropertyValue('--book-columns')) || 2
+}
+
+export function curatedCover(isbn: string) {
+  return '/covers/' + isbn + '.jpg'
+}
+
+export function Cover({ book, eager = false }: { book: Book; eager?: boolean }) {
   const [missing, setMissing] = useState(false)
   const source = book.workId
     ? book.coverId && Number.isInteger(book.coverId)
       ? 'https://covers.openlibrary.org/b/id/' + book.coverId + '-M.jpg?default=false'
       : null
-    : '/covers/' + book.isbn + '.jpg'
+    : curatedCover(book.isbn)
   return (
     <div className="cover">
       {missing || !source ? (
@@ -71,9 +79,9 @@ export function Cover({ book }: { book: Book }) {
           width="300"
           height="450"
           src={source}
-          loading="lazy"
+          loading={eager ? 'eager' : 'lazy'}
           decoding="async"
-          fetchPriority="low"
+          fetchPriority={eager ? 'auto' : 'low'}
           referrerPolicy="no-referrer"
           onError={() => setMissing(true)}
         />
@@ -111,13 +119,21 @@ export function SaveBook({ book, compact = false }: { book: Book; compact?: bool
   )
 }
 
-export function BookCard({ book, showProgress = false }: { book: Book; showProgress?: boolean }) {
+export function BookCard({
+  book,
+  showProgress = false,
+  eager = false,
+}: {
+  book: Book
+  showProgress?: boolean
+  eager?: boolean
+}) {
   const { reader } = useReader()
   const entry = reader.books[bookKey(book)]
   return (
     <article className="book-card">
       <Link to={bookPath(book)}>
-        <Cover book={book} />
+        <Cover book={book} eager={eager} />
         <h3>{book.title}</h3>
         <p>{book.author}</p>
       </Link>
@@ -139,17 +155,38 @@ export function BookCard({ book, showProgress = false }: { book: Book; showProgr
   )
 }
 
-export function BookGrid({ books, progress = false }: { books: Book[]; progress?: boolean }) {
+export function BookGrid({
+  books,
+  progress = false,
+  eagerCount = 0,
+}: {
+  books: Book[]
+  progress?: boolean
+  eagerCount?: number
+}) {
   return (
     <div className="grid-books">
-      {books.map((book) => (
-        <BookCard key={bookKey(book)} book={book} showProgress={progress} />
+      {books.map((book, index) => (
+        <BookCard
+          key={bookKey(book)}
+          book={book}
+          showProgress={progress}
+          eager={index < eagerCount}
+        />
       ))}
     </div>
   )
 }
 
-export function Shelf({ title, books }: { title: string; books: Book[] }) {
+export function Shelf({
+  title,
+  books,
+  eagerCount = 0,
+}: {
+  title: string
+  books: Book[]
+  eagerCount?: number
+}) {
   const shelf = useRef<HTMLDivElement>(null)
   const [ends, setEnds] = useState({ first: true, last: false })
   useEffect(() => {
@@ -201,8 +238,8 @@ export function Shelf({ title, books }: { title: string; books: Book[] }) {
         </div>
       </div>
       <div className="rail" ref={shelf}>
-        {books.map((b) => (
-          <BookCard book={b} key={bookKey(b)} />
+        {books.map((b, index) => (
+          <BookCard book={b} key={bookKey(b)} eager={index < eagerCount} />
         ))}
       </div>
     </section>

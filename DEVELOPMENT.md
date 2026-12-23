@@ -26,6 +26,18 @@ Opt-in models can index extracted passages and answer questions with page citati
 | 14 | Portfolio review and documentation | Reviewed locally, deployment gates remain open |
 | Deferred | Production readiness and hosting cutover | Proposed |
 
+## First-row cover loading, 23 December 2026
+
+Home preloads two to six curated covers while the catalog loads. Explore and
+Collection request the first row eagerly once results arrive. Later rows remain
+lazy. See [browser performance](PERFORMANCE.md#browser) for the loading policy.
+
+The production frontend build, lint, changed-file formatting and all 49 frontend
+unit tests passed. Three Playwright tests in Chrome verified early requests and
+reuse at 390, 820 and 1440 pixels. A local Classics search also showed six eager
+and six lazy covers on desktop through Next and Previous. Live search still
+depends on Open Library. Real-world load times have not been benchmarked.
+
 ## Explore pagination fix, 23 December 2026
 
 Explore now shows the current result range using the API page number, page size

@@ -78,7 +78,11 @@ Chrome updated during the pause. The repeat and final comparisons used the same 
 
 ### Browser
 
-Route components, the shelf dialog and the chart code load on demand. Failed route loads offer a reload. The home page preloads the current theme’s hero, prioritizes it above lazy, dimensioned book covers and defers image decoding. The cover request count stayed at nine. No variant image service was added. Catalog suggestions wait 400 ms, skip ineligible queries and abort superseded requests. Standard API and public discovery fetches have 30-second browser deadlines. Upload and streamed research use longer limits. Check the latest server state before retrying a timed-out write.
+The home page gives the current theme’s hero high priority and preloads the first row of covers at normal priority while the catalog loads. Vite takes the first six ISBNs from `public/catalog.json` at build time. Rebuild after reordering that file. The CSS column count determines how many covers to preload on entry. Explore and Collection load the first row eagerly once their results arrive. Other rows use native lazy loading, so browsers can still request nearby images before scrolling.
+
+The [cover tests](frontend/e2e/covers.spec.ts) hold the catalog response and check that the browser requests just the expected covers early and reuses them when the shelf renders. This measures request order and reuse. Time saved depends on the connection, cache and browser.
+
+Route components, the shelf dialog and the chart code load on demand. Failed route loads offer a reload. Catalog suggestions wait 400 ms, skip ineligible queries and abort superseded requests. Standard API and public discovery fetches have 30-second browser deadlines. Upload and streamed research use longer limits. Check the latest server state before retrying a timed-out write.
 
 The reader provider memoizes normalized books, avoids full library loads on routes without book controls and requests edition-backed records on the curated routes. The signed-in fixture contains only provider works without local ISBNs. The new filter returns an empty edition set in that case. Dashboard previews render at most 12 in-progress books. The library still renders 24 books per page and defers input-driven filtering over precomputed searchable text. Full-library views and recommendations still collect all pages in memory. Benchmark larger real histories before replacing this approach with server-filtered views.
 

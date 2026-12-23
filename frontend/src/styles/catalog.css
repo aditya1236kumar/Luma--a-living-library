@@ -103,18 +103,20 @@
 .home-content {
   padding-top: clamp(36px, 3.55vw, 62px);
 }
+:root {
+  --book-columns: 6;
+}
 .rail,
 .grid-books {
-  --count: 6;
   display: grid;
   column-gap: var(--gap);
   row-gap: 36px;
-  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--book-columns), minmax(0, 1fr));
 }
 .rail {
   grid-auto-flow: column;
   grid-template-columns: none;
-  grid-auto-columns: calc((100% + var(--gap)) / var(--count) - var(--gap));
+  grid-auto-columns: calc((100% + var(--gap)) / var(--book-columns) - var(--gap));
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
@@ -246,9 +248,8 @@
   }
 }
 @media (max-width: 1180px) {
-  .rail,
-  .grid-books {
-    --count: 5;
+  :root {
+    --book-columns: 5;
   }
   .hero:before {
     width: 78%;
@@ -263,9 +264,8 @@
   }
 }
 @media (max-width: 960px) {
-  .rail,
-  .grid-books {
-    --count: 4;
+  :root {
+    --book-columns: 4;
   }
   .hero-copy {
     width: 54%;
@@ -286,9 +286,8 @@
   }
 }
 @media (max-width: 740px) {
-  .rail,
-  .grid-books {
-    --count: 3;
+  :root {
+    --book-columns: 3;
   }
   .hero-copy {
     padding-block: 40px min(61vw, 375px);
@@ -327,9 +326,8 @@
   }
 }
 @media (max-width: 540px) {
-  .rail,
-  .grid-books {
-    --count: 2;
+  :root {
+    --book-columns: 2;
   }
   .shelf-heading .circle {
     width: 34px;
