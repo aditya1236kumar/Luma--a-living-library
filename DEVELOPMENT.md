@@ -26,6 +26,20 @@ Opt-in models can index extracted passages and answer questions with page citati
 | 14 | Portfolio review and documentation | Reviewed locally, deployment gates remain open |
 | Deferred | Production readiness and hosting cutover | Proposed |
 
+## Homepage loading fix, 23 December 2026
+
+The local Vite server served a bare `__HOME_ISBNS__` reference. React threw a
+ReferenceError and the route boundary displayed “This page couldn’t load”.
+Vite now supplies the optional list through `import.meta.env.HOME_ISBNS`.
+Home ignores missing or invalid hints and still renders search and the catalog.
+
+The new homepage test reproduced the crash without preload hints and passed
+after the fix. All 50 frontend tests, lint, formatting and the build passed.
+Three Chrome tests verified production cover preloading. Local guest checks
+covered 18 URLs, a dark-theme refresh and returning Home from Explore.
+The repository scan covered 327 tracked files for related references and
+integrity checks. Signed-in workflows and the full Java suite were not rerun.
+
 ## First-row cover loading, 23 December 2026
 
 Home preloads two to six curated covers while the catalog loads. Explore and

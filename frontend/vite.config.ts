@@ -11,7 +11,9 @@ export default defineConfig(({ mode }) => {
   return {
     envDir,
     // Start the widest home row before the full catalog request completes.
-    define: { __HOME_ISBNS__: JSON.stringify(catalog.slice(0, 6).map((book) => book.isbn)) },
+    define: {
+      'import.meta.env.HOME_ISBNS': JSON.stringify(catalog.slice(0, 6).map((book) => book.isbn)),
+    },
     plugins: [react(), tailwindcss()],
     server: {
       port: 5173,

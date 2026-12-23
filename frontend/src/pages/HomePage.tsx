@@ -8,13 +8,17 @@ import { ArrowUpRight } from 'lucide-react'
 import { Catalog, curatedCover, initialCoverCount, Shelf } from '../features/catalog/Books'
 import { SearchBox } from '../features/catalog/SearchBox'
 
-declare const __HOME_ISBNS__: string[]
+// The catalog can still render when the server omits the optional preload hints.
+const hints: unknown = import.meta.env.HOME_ISBNS
+const homeIsbns = Array.isArray(hints)
+  ? hints.filter((isbn): isbn is string => typeof isbn === 'string' && /^\d{13}$/.test(isbn))
+  : []
 
 export function HomePage() {
   const { reader } = useReader()
   const [eagerCount] = useState(initialCoverCount)
   preload(reader.theme === 'dark' ? night : day, { as: 'image', fetchPriority: 'high' })
-  for (const isbn of __HOME_ISBNS__.slice(0, eagerCount)) {
+  for (const isbn of homeIsbns.slice(0, eagerCount)) {
     preload(curatedCover(isbn), { as: 'image', referrerPolicy: 'no-referrer' })
   }
   return (
